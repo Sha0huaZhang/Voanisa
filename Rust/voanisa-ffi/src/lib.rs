@@ -8,7 +8,7 @@ use std::path::Path;
 use voanisa_core::{
     hash_file, import_snapshot, inspect, read_tags, probe_path, write_artwork, write_snapshot,
     write_square_cover, write_tags, AudioDecoder, NewTrack, ProbeResult, Store, StoreError,
-    TagWrite, TrackUpdate, CURRENT_SCHEMA_VERSION,
+    TagWrite, TrackUpdate,
 };
 
 #[derive(Deserialize)]
@@ -912,6 +912,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use voanisa_core::CURRENT_SCHEMA_VERSION;
     use serde_json::{json, Value};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
