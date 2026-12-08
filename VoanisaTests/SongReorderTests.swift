@@ -59,4 +59,22 @@ final class SongReorderTests: XCTestCase {
         let result = SongReorder.moving(UUID(), toSlot: 0, in: [])
         XCTAssertTrue(result.isEmpty)
     }
+
+    func testDropSlotFollowsVisibleRowsAfterScrolling() {
+        // The list has scrolled so only songs 40...42 are on screen; their
+        // centres move with the scroll. Dropping above the first visible row
+        // must land at its index, not at a slot derived from the drag start.
+        let rows = [(index: 40, centreY: CGFloat(100)),
+                    (index: 41, centreY: CGFloat(150)),
+                    (index: 42, centreY: CGFloat(200))]
+
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 60, visibleRows: rows), 40)
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 120, visibleRows: rows), 41)
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 180, visibleRows: rows), 42)
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 400, visibleRows: rows), 43)
+    }
+
+    func testDropSlotIsNilWithoutVisibleRows() {
+        XCTAssertNil(SongReorder.slot(draggedCentreY: 10, visibleRows: []))
+    }
 }

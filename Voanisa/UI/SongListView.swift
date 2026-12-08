@@ -7,6 +7,9 @@ struct SongListView: View {
     @ObservedObject private var library: LibraryController
 
     @State private var draggingID: UUID?
+    /// Pointer distance from the dragged row's top, fixed when the drag starts.
+    /// The row itself may scroll out of view, so this cannot be re-read later.
+    @State private var dragGrabOffsetY: CGFloat?
     /// Reference type on purpose: rows report their frames as they scroll,
     /// and those updates must not re-render the whole list.
     @State private var rowFrames = RowFrames()
@@ -110,6 +113,10 @@ struct SongListView: View {
                                 onDragChanged: { pointer, start, artwork in
                                     if draggingID != song.id {
                                         draggingID = song.id
+                                        dragGrabOffsetY = SongReorder.grabOffset(
+                                            pointerStartY: start.y,
+                                            rowMinY: rowFrames.values[song.id]?.minY ?? start.y
+                                        )
                                     }
                                     // The floating row lives outside this view's
                                     // state: writing the pointer here would
@@ -150,11 +157,7 @@ struct SongListView: View {
                                         return
                                     }
 
-                                    finishDrag(
-                                        of: song,
-                                        index: index,
-                                        translation: pointer.y - start.y
-                                    )
+                                    finishDrag(of: song, pointer: pointer)
                                 }
                             )
                             .id(song.id)
@@ -205,14 +208,9 @@ struct SongListView: View {
         .padding(.vertical, 8)
     }
 
-    private func targetSlot(for translation: CGFloat, frame: CGRect, index: Int) -> Int {
-        let centreY = frame.midY + translation
-        let centres = songs.indices.map { frame.midY + CGFloat($0 - index) * frame.height }
-        return SongReorder.slot(forDraggedCentreY: centreY, rowCentres: centres)
-    }
-
     private func clearDragState() {
         draggingID = nil
+        dragGrabOffsetY = nil
         onDragPreview(nil)
         if dropTargetPlaylist != nil {
             dropTargetPlaylist = nil
@@ -220,11 +218,17 @@ struct SongListView: View {
         }
     }
 
-    private func finishDrag(of song: Track, index: Int, translation: CGFloat) {
+    private func finishDrag(of song: Track, pointer: CGPoint) {
         defer { clearDragState() }
 
-        guard let frame = rowFrames.values[song.id] else { return }
-        let slot = targetSlot(for: translation, frame: frame, index: index)
+        let centreY = pointer.y - (dragGrabOffsetY ?? 0)
+        let visible = songs.enumerated().compactMap { index, track -> (index: Int, centreY: CGFloat)? in
+            guard let frame = rowFrames.values[track.id] else { return nil }
+            return (index, frame.midY)
+        }
+        guard let slot = SongReorder.slot(draggedCentreY: centreY, visibleRows: visible) else {
+            return
+        }
         let reordered = SongReorder.moving(song.id, toSlot: slot, in: songs)
         guard reordered != songs else { return }
         withAnimation(.easeInOut(duration: 0.15)) {
@@ -604,6 +608,27 @@ enum SongReorder {
 
     static func slot(forDraggedCentreY y: CGFloat, rowCentres: [CGFloat]) -> Int {
         rowCentres.filter { $0 < y }.count
+    }
+
+    /// The gap to drop into, read from the rows actually on screen.
+    ///
+    /// Auto-scrolling during a drag moves every row, so a slot computed from a
+    /// fixed translation drifts and the dragged row itself may have scrolled out
+    /// of view. Comparing the card's centre with the visible row centres instead
+    /// gives the gap under the pointer no matter how far the list scrolled.
+    ///
+    /// `rows` are the visible songs as `(index, centreY)`, ascending by index.
+    static func slot(
+        draggedCentreY: CGFloat,
+        visibleRows rows: [(index: Int, centreY: CGFloat)]
+    ) -> Int? {
+        guard let first = rows.first, let last = rows.last else { return nil }
+        if draggedCentreY <= first.centreY { return first.index }
+        if draggedCentreY >= last.centreY { return last.index + 1 }
+        if let next = rows.first(where: { $0.centreY > draggedCentreY }) {
+            return next.index
+        }
+        return last.index + 1
     }
 
     static func grabOffset(pointerStartY: CGFloat, rowMinY: CGFloat) -> CGFloat {
