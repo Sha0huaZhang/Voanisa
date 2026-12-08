@@ -14,9 +14,6 @@ struct PlaylistDetailView: View {
     // Dragging state, mirroring the song list: the row itself follows the
     // pointer as a floating card, and the list scrolls when it nears an edge.
     @State private var draggingID: UUID?
-    @State private var dragGrabOffsetY: CGFloat?
-    @State private var dragPointerY: CGFloat?
-    @State private var draggedArtwork: NSImage?
     @State private var rowFrames = RowFrames()
     @State private var dropTargetPlaylist: UUID?
     @State private var scroller = ListAutoScroller()
@@ -81,7 +78,10 @@ struct PlaylistDetailView: View {
             } else {
                 GeometryReader { container in
                     ZStack(alignment: .topLeading) {
-                        List {
+                        // Same lazy scroll view as the song list: a List lays out
+                        // every row at once, which made dragging freeze.
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
                             ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
                                 SongRowView(
                                     song: track,
@@ -112,13 +112,7 @@ struct PlaylistDetailView: View {
                                     onDragChanged: { pointer, start, artwork in
                                         if draggingID != track.id {
                                             draggingID = track.id
-                                            draggedArtwork = artwork
-                                            dragGrabOffsetY = SongReorder.grabOffset(
-                                                pointerStartY: start.y,
-                                                rowMinY: rowFrames.values[track.id]?.minY ?? start.y
-                                            )
                                         }
-                                        dragPointerY = pointer.y
                                         onDragPreview(
                                             SongDragPreview(
                                                 songID: track.id,
@@ -159,17 +153,14 @@ struct PlaylistDetailView: View {
                                         )
                                     }
                                 )
-                                // Horizontal padding lives inside SongRowView so the
-                                // hover band and the separator span the whole row.
-                                .listRowInsets(EdgeInsets())
-                                .listRowSeparator(.hidden)
+                                .id(track.id)
                                 .background(ScrollViewFinder { scrollView in
                                     scroller.attach(scrollView)
                                 })
                             }
+                            }
+                            .padding(.vertical, 2)
                         }
-                        .listStyle(.plain)
-                        .glassPageList()
                         .onPreferenceChange(RowFrameKey.self) { rowFrames.values = $0 }
                         .onDeleteCommand { model.deleteSelectedTrack() }
                     }
@@ -350,9 +341,6 @@ struct PlaylistDetailView: View {
 
     private func clearDragState() {
         draggingID = nil
-        dragGrabOffsetY = nil
-        dragPointerY = nil
-        draggedArtwork = nil
         onDragPreview(nil)
         if dropTargetPlaylist != nil {
             dropTargetPlaylist = nil

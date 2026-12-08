@@ -16,7 +16,11 @@ struct ContentView: View {
     @State private var draggedOverPlaylist: UUID?
     @State private var didLogEmptyPlaylistFrames = false
     /// The floating row drawn above every column while a song is dragged.
-    @State private var dragPreview: SongDragPreview?
+    ///
+    /// Held in an object, not `@State`: the pointer changes on every drag event,
+    /// and re-running this body that often rebuilt the whole window, which froze
+    /// the app on large libraries.
+    @StateObject private var dragPreview = SongDragPreviewStore()
 
     init(model: AppModel) {
         self.model = model
@@ -306,33 +310,19 @@ struct ContentView: View {
                 playlistHitTest: playlistHitTest,
                 onDropOnPlaylist: addToPlaylist,
                 onDropTargetChange: { draggedOverPlaylist = $0 },
-                onDragPreview: { dragPreview = $0 }
+                onDragPreview: { dragPreview.preview = $0 }
             )
         }
     }
 
     /// Draws the dragged row above the whole window, so it can leave the list
     /// and shrink while hovering the sidebar.
-    @ViewBuilder
     private var dragPreviewOverlay: some View {
-        if let preview = dragPreview,
-           let track = model.library.track(id: preview.songID) {
-            GeometryReader { proxy in
-                let root = proxy.frame(in: .global)
-                let overPlaylist = playlistHitTest(preview.pointer) != nil
-
-                SongDragCard(song: track, artwork: preview.artwork)
-                    .frame(width: 300, height: 48, alignment: .leading)
-                    .scaleEffect(overPlaylist ? 0.62 : 1)
-                    .opacity(overPlaylist ? 0.85 : 1)
-                    .position(
-                        x: preview.pointer.x - root.minX,
-                        y: preview.pointer.y - root.minY
-                    )
-                    .animation(.easeOut(duration: 0.12), value: overPlaylist)
-            }
-            .allowsHitTesting(false)
-        }
+        SongDragPreviewOverlay(
+            store: dragPreview,
+            library: model.library,
+            playlistHitTest: playlistHitTest
+        )
     }
 
     /// Which playlist row is under `point`, if the pointer is over the sidebar.
@@ -393,7 +383,7 @@ struct ContentView: View {
                     playlistHitTest: playlistHitTest,
                     onDropOnPlaylist: addToPlaylist,
                     onDropTargetChange: { draggedOverPlaylist = $0 },
-                    onDragPreview: { dragPreview = $0 }
+                    onDragPreview: { dragPreview.preview = $0 }
                 )
             } else {
                 Text("playlist.missing")

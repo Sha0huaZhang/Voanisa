@@ -7,9 +7,6 @@ struct SongListView: View {
     @ObservedObject private var library: LibraryController
 
     @State private var draggingID: UUID?
-    @State private var dragGrabOffsetY: CGFloat?
-    @State private var dragPointerY: CGFloat?
-    @State private var draggedArtwork: NSImage?
     /// Reference type on purpose: rows report their frames as they scroll,
     /// and those updates must not re-render the whole list.
     @State private var rowFrames = RowFrames()
@@ -78,8 +75,13 @@ struct SongListView: View {
             deleteBar
 
             GeometryReader { container in
-                ZStack(alignment: .topLeading) {
-                    List {
+                // ScrollView + LazyVStack rather than List: on macOS a List lays
+                // out every row at once, so re-rendering it while a row was
+                // dragged froze the app on a library of a few thousand songs.
+                // LazyVStack only creates the rows on screen, which is what
+                // keeps the drag smooth.
+                ScrollView {
+                    LazyVStack(spacing: 0) {
                         ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                             SongRowView(
                                 song: song,
@@ -108,13 +110,11 @@ struct SongListView: View {
                                 onDragChanged: { pointer, start, artwork in
                                     if draggingID != song.id {
                                         draggingID = song.id
-                                        draggedArtwork = artwork
-                                        dragGrabOffsetY = SongReorder.grabOffset(
-                                            pointerStartY: start.y,
-                                            rowMinY: rowFrames.values[song.id]?.minY ?? start.y
-                                        )
                                     }
-                                    dragPointerY = pointer.y
+                                    // The floating row lives outside this view's
+                                    // state: writing the pointer here would
+                                    // re-evaluate the whole list on every mouse
+                                    // move, which froze the app on large lists.
                                     onDragPreview(
                                         SongDragPreview(
                                             songID: song.id,
@@ -157,37 +157,18 @@ struct SongListView: View {
                                     )
                                 }
                             )
-                            // Horizontal padding lives inside SongRowView, so the
-                            // hover band reaches both edges of the list.
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            // Rows live inside the list's NSScrollView, so this is
-                            // where the scroller can find it.
+                            .id(song.id)
+                            // Rows live inside the scroll view, so this is where
+                            // the scroller can find it.
                             .background(ScrollViewFinder { scrollView in
                                 scroller.attach(scrollView)
                             })
                         }
                     }
-                    .listStyle(.plain)
-                    .glassPageList()
-                    .onPreferenceChange(RowFrameKey.self) { rowFrames.values = $0 }
-                    .onDeleteCommand { model.deleteSelectedTrack() }
-
-                    if let id = draggingID,
-                       let frame = rowFrames.values[id],
-                       let song = songs.first(where: { $0.id == id }),
-                       let pointerY = dragPointerY,
-                       let grabOffset = dragGrabOffsetY {
-                        SongDragCard(song: song, artwork: draggedArtwork)
-                            .frame(width: frame.width, height: frame.height)
-                            .offset(y: SongReorder.dragCardTop(
-                                pointerY: pointerY,
-                                grabOffsetY: grabOffset,
-                                containerMinY: container.frame(in: .global).minY
-                            ))
-                            .allowsHitTesting(false)
-                    }
+                    .padding(.vertical, 2)
                 }
+                .onPreferenceChange(RowFrameKey.self) { rowFrames.values = $0 }
+                .onDeleteCommand { model.deleteSelectedTrack() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -232,9 +213,6 @@ struct SongListView: View {
 
     private func clearDragState() {
         draggingID = nil
-        dragGrabOffsetY = nil
-        dragPointerY = nil
-        draggedArtwork = nil
         onDragPreview(nil)
         if dropTargetPlaylist != nil {
             dropTargetPlaylist = nil
@@ -359,17 +337,33 @@ final class ListAutoScroller {
 }
 
 /// Reports the `NSScrollView` a SwiftUI view ended up inside.
+///
+/// Resolved once per row, when the row's backing view is created. `updateNSView`
+/// used to dispatch again on every update, so a list re-rendering mid-drag piled
+/// thousands of main-queue blocks per second and froze the app.
 struct ScrollViewFinder: NSViewRepresentable {
     let onResolve: (NSScrollView?) -> Void
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView(frame: .zero)
-        DispatchQueue.main.async { onResolve(view.enclosingScrollView) }
+        resolve(view, attempts: 0)
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { onResolve(nsView.enclosingScrollView) }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    /// The row can be created before it is in the scroll view, so retry a few
+    /// times; the retries stop as soon as the scroll view is found.
+    private func resolve(_ view: NSView, attempts: Int) {
+        DispatchQueue.main.async {
+            if let scrollView = view.enclosingScrollView {
+                onResolve(scrollView)
+            } else if attempts < 5 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    resolve(view, attempts: attempts + 1)
+                }
+            }
+        }
     }
 }
 
@@ -628,4 +622,46 @@ struct SongDragPreview {
     let songID: UUID
     let artwork: NSImage?
     let pointer: CGPoint
+}
+
+/// Owns the floating drag row.
+///
+/// The pointer moves on every drag event. Keeping that in `@State` on the list
+/// re-evaluated the whole list body on each move, and on a few thousand songs
+/// that froze the app. This object is observed by the overlay alone, so only the
+/// small floating card redraws while a row is dragged.
+@MainActor
+final class SongDragPreviewStore: ObservableObject {
+    @Published var preview: SongDragPreview?
+}
+
+/// The floating row that follows the pointer while a song is dragged.
+///
+/// It observes only the preview store, so the pointer moving never re-renders
+/// the list or the window behind it.
+struct SongDragPreviewOverlay: View {
+    @ObservedObject var store: SongDragPreviewStore
+    @ObservedObject var library: LibraryController
+    let playlistHitTest: (CGPoint) -> UUID?
+
+    var body: some View {
+        if let preview = store.preview,
+           let track = library.track(id: preview.songID) {
+            GeometryReader { proxy in
+                let root = proxy.frame(in: .global)
+                let overPlaylist = playlistHitTest(preview.pointer) != nil
+
+                SongDragCard(song: track, artwork: preview.artwork)
+                    .frame(width: 300, height: 48, alignment: .leading)
+                    .scaleEffect(overPlaylist ? 0.62 : 1)
+                    .opacity(overPlaylist ? 0.85 : 1)
+                    .position(
+                        x: preview.pointer.x - root.minX,
+                        y: preview.pointer.y - root.minY
+                    )
+                    .animation(.easeOut(duration: 0.12), value: overPlaylist)
+            }
+            .allowsHitTesting(false)
+        }
+    }
 }
