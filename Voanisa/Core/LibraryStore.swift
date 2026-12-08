@@ -9,15 +9,22 @@ struct LibrarySnapshot: Codable {
     var version: Int = 1
     var tracks: [Track]
     var playlists: [Playlist] = []
+    var albums: [Album] = []
 
-    init(version: Int = 1, tracks: [Track], playlists: [Playlist] = []) {
+    init(
+        version: Int = 1,
+        tracks: [Track],
+        playlists: [Playlist] = [],
+        albums: [Album] = []
+    ) {
         self.version = version
         self.tracks = tracks
         self.playlists = playlists
+        self.albums = albums
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, tracks, playlists
+        case version, tracks, playlists, albums
     }
 
     init(from decoder: Decoder) throws {
@@ -25,6 +32,7 @@ struct LibrarySnapshot: Codable {
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
         tracks = try container.decode([Track].self, forKey: .tracks)
         playlists = try container.decodeIfPresent([Playlist].self, forKey: .playlists) ?? []
+        albums = try container.decodeIfPresent([Album].self, forKey: .albums) ?? []
     }
 
     func encode(to encoder: Encoder) throws {
@@ -32,6 +40,7 @@ struct LibrarySnapshot: Codable {
         try container.encode(version, forKey: .version)
         try container.encode(tracks, forKey: .tracks)
         try container.encode(playlists, forKey: .playlists)
+        try container.encode(albums, forKey: .albums)
     }
 }
 
@@ -65,7 +74,7 @@ enum LibraryStore {
         // Swift decoder remains for a snapshot the core cannot parse.
         if FileManager.default.fileExists(atPath: jsonURL.path),
            let counts = RustStore.importSnapshot(from: jsonURL, database: databaseURL),
-           counts.tracks > 0 || counts.playlists > 0,
+           counts.tracks > 0 || counts.playlists > 0 || counts.albums > 0,
            case .success(let records) = RustStore.tracks(path: databaseURL) {
             let restored = records.compactMap { track(from: $0) }
             if !restored.isEmpty {
@@ -106,11 +115,45 @@ enum LibraryStore {
         }
     }
 
-    static func save(_ tracks: [Track], playlists: [Playlist]? = nil) throws {
+    /// Loads albums, preferring SQLite and falling back to the JSON snapshot
+    /// for libraries created before albums existed.
+    static func loadAlbums() -> [Album] {
+        loadAlbums(
+            databaseURL: LibraryLocation.databaseURL,
+            jsonURL: LibraryLocation.libraryFileURL
+        )
+    }
+
+    static func loadAlbums(databaseURL: URL, jsonURL: URL) -> [Album] {
+        if let albums = albumsFromDatabase(path: databaseURL), !albums.isEmpty {
+            Diagnostics.log("Loaded \(albums.count) albums from SQLite")
+            return albums
+        }
+        return loadSnapshot(url: jsonURL)?.albums ?? []
+    }
+
+    private static func albumsFromDatabase(path: URL) -> [Album]? {
+        guard FileManager.default.fileExists(atPath: path.path) else { return nil }
+
+        switch RustStore.albums(path: path) {
+        case .success(let records):
+            return records.compactMap { album(from: $0) }
+        case .failure(let error):
+            Diagnostics.error(error.localizedDescription, context: "library.albums.read")
+            return nil
+        }
+    }
+
+    static func save(
+        _ tracks: [Track],
+        playlists: [Playlist]? = nil,
+        albums: [Album]? = nil
+    ) throws {
         try LibraryLocation.ensureDirectories()
         try save(
             tracks,
             playlists: playlists,
+            albums: albums,
             databaseURL: LibraryLocation.databaseURL,
             jsonURL: LibraryLocation.libraryFileURL
         )
@@ -124,6 +167,7 @@ enum LibraryStore {
     static func save(
         _ tracks: [Track],
         playlists: [Playlist]? = nil,
+        albums: [Album]? = nil,
         databaseURL: URL,
         jsonURL: URL
     ) throws {
@@ -139,9 +183,18 @@ enum LibraryStore {
             ?? playlistsFromDatabase(path: databaseURL)
             ?? loadSnapshot(url: jsonURL)?.playlists
             ?? []
+        let albumsToWrite = albums
+            ?? albumsFromDatabase(path: databaseURL)
+            ?? loadSnapshot(url: jsonURL)?.albums
+            ?? []
         let trackIDs = Set(tracks.map(\.id))
         let reconciled = playlistsToWrite.map { playlist in
             var copy = playlist
+            copy.trackIDs = copy.trackIDs.filter(trackIDs.contains)
+            return copy
+        }
+        let reconciledAlbums = albumsToWrite.map { album in
+            var copy = album
             copy.trackIDs = copy.trackIDs.filter(trackIDs.contains)
             return copy
         }
@@ -155,7 +208,12 @@ enum LibraryStore {
             snapshotWritten = RustStore.exportSnapshot(database: databaseURL, to: jsonURL) != nil
         }
         if !snapshotWritten {
-            try saveJSON(tracks: tracks, playlists: reconciled, url: jsonURL)
+            try saveJSON(
+                tracks: tracks,
+                playlists: reconciled,
+                albums: reconciledAlbums,
+                url: jsonURL
+            )
         }
 
         if let databaseError {
@@ -167,9 +225,10 @@ enum LibraryStore {
     static func exportJSON(
         _ tracks: [Track],
         playlists: [Playlist] = [],
+        albums: [Album] = [],
         to url: URL
     ) throws {
-        try saveJSON(tracks: tracks, playlists: playlists, url: url)
+        try saveJSON(tracks: tracks, playlists: playlists, albums: albums, url: url)
     }
 
     /// Imports an existing `library.json` into an empty database.
@@ -241,12 +300,68 @@ enum LibraryStore {
         }
     }
 
+    /// Migrates album snapshots after their tracks are present in SQLite.
+    static func migrateAlbumsIfNeeded(_ albums: [Album], tracks: [Track]) {
+        migrateAlbumsIfNeeded(
+            albums,
+            tracks: tracks,
+            databaseURL: LibraryLocation.databaseURL
+        )
+    }
+
+    static func migrateAlbumsIfNeeded(
+        _ albums: [Album],
+        tracks: [Track],
+        databaseURL: URL
+    ) {
+        guard !albums.isEmpty else { return }
+        do {
+            let existing = try RustStore.albums(path: databaseURL).get()
+            guard existing.isEmpty else { return }
+
+            let validIDs = Set(tracks.map(\.id))
+            for album in albums {
+                let name = album.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty else { continue }
+
+                _ = try RustStore.createAlbum(
+                    path: databaseURL,
+                    id: album.id.uuidString,
+                    name: name
+                ).get()
+
+                if let cover = album.coverFileName {
+                    try RustStore.setAlbumCover(
+                        path: databaseURL,
+                        id: album.id.uuidString,
+                        fileName: cover
+                    ).get()
+                }
+
+                let trackIDs = album.trackIDs
+                    .filter(validIDs.contains)
+                    .map(\.uuidString)
+                if !trackIDs.isEmpty {
+                    try RustStore.setAlbumTracks(
+                        path: databaseURL,
+                        id: album.id.uuidString,
+                        trackIDs: trackIDs
+                    ).get()
+                }
+            }
+            Diagnostics.log("Migrated \(albums.count) albums to SQLite")
+        } catch {
+            Diagnostics.error(error.localizedDescription, context: "library.albums.migrate")
+        }
+    }
+
     private static func saveJSON(
         tracks: [Track],
         playlists: [Playlist],
+        albums: [Album] = [],
         url: URL
     ) throws {
-        let snapshot = LibrarySnapshot(tracks: tracks, playlists: playlists)
+        let snapshot = LibrarySnapshot(tracks: tracks, playlists: playlists, albums: albums)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(snapshot)
@@ -284,6 +399,23 @@ enum LibraryStore {
             return nil
         }
         return snapshot
+    }
+
+    private static func album(from record: RustAlbum) -> Album? {
+        guard let id = UUID(uuidString: record.id) else {
+            Diagnostics.error(
+                "Ignoring album with invalid id: \(record.id)",
+                context: "library.sqlite"
+            )
+            return nil
+        }
+        let trackIDs = record.trackIDs.compactMap { UUID(uuidString: $0) }
+        return Album(
+            id: id,
+            name: record.name,
+            coverFileName: record.coverFileName,
+            trackIDs: trackIDs
+        )
     }
 
     private static func playlist(from record: RustPlaylist) -> Playlist? {

@@ -205,6 +205,36 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(snapshot.playlists, [playlist])
     }
 
+    func testAlbumsMigrateAndPersistAlongsideTracks() throws {
+        let track = makeTrack(title: "A")
+        let album = Album(name: "Record", coverFileName: "cover.jpg", trackIDs: [track.id])
+        try writeJSON([track], albums: [album])
+
+        LibraryStore.migrateIfNeeded([track], databaseURL: databaseURL)
+        LibraryStore.migrateAlbumsIfNeeded(
+            [album],
+            tracks: [track],
+            databaseURL: databaseURL
+        )
+
+        XCTAssertEqual(
+            try RustStore.albums(path: databaseURL).get().first?.trackIDs,
+            [track.id.uuidString]
+        )
+        XCTAssertEqual(
+            LibraryStore.loadAlbums(databaseURL: databaseURL, jsonURL: jsonURL),
+            [album]
+        )
+
+        // A track-only save keeps the SQLite albums in the JSON backup.
+        try LibraryStore.save([track], databaseURL: databaseURL, jsonURL: jsonURL)
+        let snapshot = try JSONDecoder().decode(
+            LibrarySnapshot.self,
+            from: Data(contentsOf: jsonURL)
+        )
+        XCTAssertEqual(snapshot.albums, [album])
+    }
+
     func testSavingWithoutATrackRemovesItEverywhere() throws {
         let kept = makeTrack(title: "Kept")
         let removed = makeTrack(title: "Removed")
@@ -307,9 +337,10 @@ final class LibraryStoreTests: XCTestCase {
 
     private func writeJSON(
         _ tracks: [Track],
-        playlists: [Playlist] = []
+        playlists: [Playlist] = [],
+        albums: [Album] = []
     ) throws {
-        let snapshot = LibrarySnapshot(tracks: tracks, playlists: playlists)
+        let snapshot = LibrarySnapshot(tracks: tracks, playlists: playlists, albums: albums)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(snapshot).write(to: jsonURL, options: .atomic)

@@ -13,6 +13,7 @@ import Foundation
 /// grapheme-cluster boundaries so emoji and CJK characters are never split.
 enum LibraryLimits {
     static let playlistName = 100
+    static let albumName = 100
     static let trackTitle = 300
     static let trackArtist = 300
     static let trackAlbum = 300

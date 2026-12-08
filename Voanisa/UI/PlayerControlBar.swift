@@ -25,13 +25,13 @@ struct PlayerControlBar: View {
     var body: some View {
         HStack(spacing: 0) {
             transportControls
-                .frame(width: 190, alignment: .leading)
+                .frame(width: 200, alignment: .leading)
 
             nowPlaying
                 .frame(maxWidth: 400)
 
             volumeControls
-                .frame(width: 190, alignment: .trailing)
+                .frame(width: 200, alignment: .trailing)
         }
         .padding(.horizontal, 20)
         .frame(height: 66)
@@ -45,7 +45,20 @@ struct PlayerControlBar: View {
     }
 
     private var transportControls: some View {
-        HStack(spacing: 20) {
+        GlassControlCluster {
+            transportButtons
+        }
+    }
+
+    private var transportButtons: some View {
+        HStack(spacing: 16) {
+            Button(action: model.toggleShuffle) {
+                Image(systemName: "shuffle")
+                    .foregroundColor(model.isShuffleOn ? .accentColor : .primary)
+            }
+            .buttonStyle(.plain)
+            .help(model.isShuffleOn ? "player.shuffle.on" : "player.shuffle.off")
+
             Button(action: { model.playOffset(-1) }) {
                 Image(systemName: "backward.fill")
             }
@@ -69,7 +82,7 @@ struct PlayerControlBar: View {
 
             Button(action: model.cycleRepeatMode) {
                 Image(systemName: model.repeatMode == .one ? "repeat.1" : "repeat")
-                    .foregroundColor(model.repeatMode == .off ? .primary : .red)
+                    .foregroundColor(model.repeatMode == .off ? .primary : .accentColor)
             }
             .buttonStyle(.plain)
             .help("player.repeat")

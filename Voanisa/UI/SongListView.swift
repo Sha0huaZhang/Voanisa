@@ -17,6 +17,10 @@ struct SongListView: View {
     @State private var scroller = ListAutoScroller()
     /// Sidebar playlist currently under the pointer.
     @State private var dropTargetPlaylist: UUID?
+    /// The row the pointer is over. Tracked once for the whole list: with a flag
+    /// per row, sweeping the pointer quickly can leave two rows thinking they
+    /// are hovered and light two bands at once.
+    @State private var hoveredID: UUID?
 
     private var songs: [Track] { library.visibleTracks }
     private var isSearching: Bool { SongSearch.isActive(library.searchText) }
@@ -81,7 +85,9 @@ struct SongListView: View {
                                 song: song,
                                 isPlaying: song.id == player.currentTrackID && player.isPlaying,
                                 isDragging: draggingID == song.id,
+                                isHovered: hoveredID == song.id,
                                 isReorderEnabled: !isSearching,
+                                showsSeparator: true,
                                 onSelect: { model.selectedTrackID = song.id },
                                 onPlay: { model.play(song) },
                                 onEdit: { model.requestMetadataEdit(song) },
@@ -92,6 +98,13 @@ struct SongListView: View {
                                 playlists: library.playlists,
                                 onTogglePlaylist: { model.toggle(song, in: $0) },
                                 onRemoveFromPlaylist: nil,
+                                onHoverChanged: { hovering in
+                                    if hovering {
+                                        hoveredID = song.id
+                                    } else if hoveredID == song.id {
+                                        hoveredID = nil
+                                    }
+                                },
                                 onDragChanged: { pointer, start, artwork in
                                     if draggingID != song.id {
                                         draggingID = song.id
@@ -144,9 +157,9 @@ struct SongListView: View {
                                     )
                                 }
                             )
-                            .listRowInsets(
-                                EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
-                            )
+                            // Horizontal padding lives inside SongRowView, so the
+                            // hover band reaches both edges of the list.
+                            .listRowInsets(EdgeInsets())
                             .listRowSeparator(.hidden)
                             // Rows live inside the list's NSScrollView, so this is
                             // where the scroller can find it.
@@ -156,6 +169,7 @@ struct SongListView: View {
                         }
                     }
                     .listStyle(.plain)
+                    .glassPageList()
                     .onPreferenceChange(RowFrameKey.self) { rowFrames.values = $0 }
                     .onDeleteCommand { model.deleteSelectedTrack() }
 
@@ -378,7 +392,8 @@ struct SongDragCard: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        // Floats above the list: glass on macOS 26+, the same material before.
+        .glassSurface(in: RoundedRectangle(cornerRadius: 6), fallback: .regularMaterial)
         .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
     }
 
@@ -423,7 +438,12 @@ struct SongRowView: View {
     let song: Track
     let isPlaying: Bool
     let isDragging: Bool
+    /// Whether the pointer is on this row, decided once by the list.
+    let isHovered: Bool
     let isReorderEnabled: Bool
+    /// Draws the soft hairline under the row; the playlist uses it, the song
+    /// library keeps its borderless look.
+    var showsSeparator: Bool = false
     var onSelect: () -> Void = {}
     let onPlay: () -> Void
     let onEdit: () -> Void
@@ -434,10 +454,13 @@ struct SongRowView: View {
     let playlists: [Playlist]
     let onTogglePlaylist: (Playlist) -> Void
     let onRemoveFromPlaylist: (() -> Void)?
+    var onHoverChanged: (Bool) -> Void = { _ in }
+    /// Menu title for taking the song out of the open list; a playlist and an
+    /// album say it differently.
+    var removeFromListTitle: LocalizedStringKey = "playlist.removeTrack"
     let onDragChanged: (CGPoint, CGPoint, NSImage?) -> Void
     let onDragEnded: (CGPoint, CGPoint) -> Void
 
-    @State private var isHovering = false
     @State private var artworkImage: NSImage?
 
     var body: some View {
@@ -479,7 +502,7 @@ struct SongRowView: View {
 
             Spacer()
 
-            if isHovering, !isDragging {
+            if isHovered, !isDragging {
                 Button(action: onPlay) {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                         .font(.title2)
@@ -489,8 +512,9 @@ struct SongRowView: View {
                 .contentShape(Rectangle())
             }
         }
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
+        .padding(.vertical, 4)
+        // The content frame drives the drag card, so it is recorded before the
+        // horizontal padding that lets the highlight span the whole row.
         .background(
             GeometryReader { geo in
                 Color.clear.preference(
@@ -499,12 +523,22 @@ struct SongRowView: View {
                 )
             }
         )
-        .opacity(isDragging ? 0.25 : 1)
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.15)) {
-                isHovering = hovering
+        .padding(.horizontal, 12)
+        .contentShape(Rectangle())
+        .background {
+            HoverGlassBackground(
+                isActive: isHovered && !isDragging,
+                shape: RoundedRectangle(cornerRadius: 6)
+            )
+        }
+        .overlay(alignment: .bottom) {
+            if showsSeparator {
+                RowDivider()
             }
         }
+        .opacity(isDragging ? 0.25 : 1)
+        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .onHover { onHoverChanged($0) }
         .onTapGesture(count: 2) {
             onPlay()
         }
@@ -535,7 +569,7 @@ struct SongRowView: View {
 
             if let onRemoveFromPlaylist {
                 Divider()
-                Button("playlist.removeTrack", role: .destructive, action: onRemoveFromPlaylist)
+                Button(removeFromListTitle, role: .destructive, action: onRemoveFromPlaylist)
             }
 
             if let onRemove {

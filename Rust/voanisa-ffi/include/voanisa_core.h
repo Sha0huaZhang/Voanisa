@@ -82,7 +82,7 @@ char *voanisa_artwork_to_file_json(const char *path, const char *out);
 /// voanisa_string_free().
 /// Writes library.json from SQLite:
 ///
-///     {"ok":true,"data":{"tracks":69,"playlists":1}}
+///     {"ok":true,"data":{"tracks":69,"playlists":1,"albums":0}}
 char *voanisa_export_snapshot_json(const char *database, const char *out);
 
 /// Restores library.json into SQLite, skipping rows that already exist.
@@ -101,6 +101,18 @@ char *voanisa_create_playlist_json(const char *path, const char *payload);
 char *voanisa_rename_playlist_json(const char *path, const char *payload);
 char *voanisa_delete_playlist_json(const char *path, const char *id);
 char *voanisa_set_playlist_tracks_json(const char *path, const char *payload);
+
+/// User-created albums: a name, an optional cover file name and its members.
+///
+///     {"ok":true,"data":[{"id":"...","name":"...",
+///                         "cover_file_name":"...","sort_index":0,
+///                         "track_ids":["..."]}]}
+char *voanisa_albums_json(const char *path);
+char *voanisa_create_album_json(const char *path, const char *payload);
+char *voanisa_rename_album_json(const char *path, const char *payload);
+char *voanisa_set_album_cover_json(const char *path, const char *payload);
+char *voanisa_delete_album_json(const char *path, const char *id);
+char *voanisa_set_album_tracks_json(const char *path, const char *payload);
 void voanisa_string_free(char *value);
 
 #ifdef __cplusplus

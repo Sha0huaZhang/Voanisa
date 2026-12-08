@@ -7,6 +7,7 @@
 /* 侧边栏 */
 "sidebar.library"   = "资料库";
 "sidebar.songs"     = "歌曲";
+"sidebar.albums"    = "专辑";
 "sidebar.playlists" = "歌单";
 "sidebar.about"     = "关于";
 "sidebar.settings"  = "设置";
@@ -22,6 +23,32 @@
 "sidebar.deletePlaylist" = "删除歌单…";
 "sidebar.deletePlaylist.confirm.title" = "要删除这个歌单吗？";
 "sidebar.deletePlaylist.confirm.message" = "「%@」会被删除，歌曲仍保留在曲库中。";
+
+/* 专辑 */
+"albums.title"         = "专辑";
+"albums.new"           = "新建专辑";
+"albums.rename"        = "重命名专辑…";
+"albums.name"          = "名称";
+"albums.name.placeholder" = "输入专辑名称";
+"albums.duplicate"     = "已有同名专辑";
+"albums.nameRequired"  = "请输入专辑名称";
+"albums.changeCover"   = "更换封面…";
+"albums.chooseCover"   = "选择封面…";
+"albums.removeCover"   = "移除封面";
+"albums.cover.hint"    = "把图片拖到封面上即可使用，会自动裁剪成正方形。";
+"albums.delete"        = "删除专辑";
+"albums.delete.confirm.title" = "要删除这张专辑吗？";
+"albums.delete.confirm.message" = "「%@」会被删除，歌曲仍保留在曲库中。";
+"albums.empty.title"   = "还没有专辑";
+"albums.empty.hint"    = "创建一张专辑，起个名字、选张封面，再把歌曲加进去。";
+"albums.emptySongs.title" = "专辑里还没有歌曲";
+"albums.emptySongs.hint"  = "点击「添加歌曲」，挑选要放进专辑的歌。";
+"albums.addSongs"      = "添加歌曲";
+"albums.removeSong"    = "从专辑移除";
+"albums.back"          = "专辑";
+"albums.pickSongs"     = "选择歌曲";
+"albums.missing"       = "找不到这张专辑";
+"albums.songCount"     = "%d 首";
 
 /* 搜索 */
 "search.placeholder" = "搜索歌曲";
@@ -44,6 +71,8 @@
 "player.playPause"  = "播放 / 暂停";
 "player.next"       = "下一首";
 "player.repeat"     = "循环播放";
+"player.shuffle.on" = "随机播放：开";
+"player.shuffle.off" = "随机播放：关";
 
 /* 即将推出 */
 "playlists.comingSoon.title" = "歌单功能即将推出";

@@ -450,7 +450,7 @@ struct WMASetupSheet: View {
             step = .confirm
 
         case .prebuilt:
-            guard MacWaveConfiguration.isExecutable(FFmpegLocation.copyURL) else {
+            guard FFmpegTool.isExecutable(FFmpegLocation.copyURL) else {
                 message = String(localized: "wma.setup.prebuilt.missing")
                 return
             }

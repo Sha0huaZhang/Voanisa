@@ -343,6 +343,8 @@ struct RustTrack: Decodable, Identifiable {
 struct RustSnapshotCounts: Decodable {
     let tracks: Int
     let playlists: Int
+    /// Absent in snapshots written before albums existed.
+    var albums: Int = 0
 }
 
 struct RustNewTrack: Encodable {
@@ -438,6 +440,51 @@ private struct RustPlaylistTracks: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case playlistID = "playlist_id"
+        case trackIDs = "track_ids"
+    }
+}
+
+struct RustAlbum: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let coverFileName: String?
+    let sortIndex: Int
+    let trackIDs: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case coverFileName = "cover_file_name"
+        case sortIndex = "sort_index"
+        case trackIDs = "track_ids"
+    }
+}
+
+struct RustNewAlbum: Encodable {
+    let id: String
+    let name: String
+}
+
+private struct RustRenameAlbum: Encodable {
+    let id: String
+    let name: String
+}
+
+private struct RustAlbumCover: Encodable {
+    let id: String
+    let fileName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case fileName = "cover_file_name"
+    }
+}
+
+private struct RustAlbumTracks: Encodable {
+    let albumID: String
+    let trackIDs: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case albumID = "album_id"
         case trackIDs = "track_ids"
     }
 }
@@ -608,6 +655,70 @@ enum RustStore {
             value: RustPlaylistTracks(playlistID: id, trackIDs: trackIDs)
         ) { pathPointer, payloadPointer in
             voanisa_set_playlist_tracks_json(pathPointer, payloadPointer)
+        }
+    }
+
+    static func albums(path: URL) -> Result<[RustAlbum], RustBridgeError> {
+        path.path.withCString { pathPointer in
+            let result: Result<[RustAlbum], RustBridgeError> =
+                decode(voanisa_albums_json(pathPointer))
+            return result
+        }
+    }
+
+    static func createAlbum(
+        path: URL,
+        id: String,
+        name: String
+    ) -> Result<RustAlbum, RustBridgeError> {
+        withEncoded(path: path, value: RustNewAlbum(id: id, name: name)) {
+            pathPointer, payloadPointer in
+            voanisa_create_album_json(pathPointer, payloadPointer)
+        }
+    }
+
+    static func renameAlbum(
+        path: URL,
+        id: String,
+        name: String
+    ) -> Result<Void, RustBridgeError> {
+        withEncodedVoid(path: path, value: RustRenameAlbum(id: id, name: name)) {
+            pathPointer, payloadPointer in
+            voanisa_rename_album_json(pathPointer, payloadPointer)
+        }
+    }
+
+    static func setAlbumCover(
+        path: URL,
+        id: String,
+        fileName: String?
+    ) -> Result<Void, RustBridgeError> {
+        withEncodedVoid(path: path, value: RustAlbumCover(id: id, fileName: fileName)) {
+            pathPointer, payloadPointer in
+            voanisa_set_album_cover_json(pathPointer, payloadPointer)
+        }
+    }
+
+    static func deleteAlbum(path: URL, id: String) -> Result<Bool, RustBridgeError> {
+        path.path.withCString { pathPointer in
+            id.withCString { idPointer in
+                let result: Result<RustDeleteResult, RustBridgeError> =
+                    decode(voanisa_delete_album_json(pathPointer, idPointer))
+                return result.map(\.deleted)
+            }
+        }
+    }
+
+    static func setAlbumTracks(
+        path: URL,
+        id: String,
+        trackIDs: [String]
+    ) -> Result<Void, RustBridgeError> {
+        withEncodedVoid(
+            path: path,
+            value: RustAlbumTracks(albumID: id, trackIDs: trackIDs)
+        ) { pathPointer, payloadPointer in
+            voanisa_set_album_tracks_json(pathPointer, payloadPointer)
         }
     }
 

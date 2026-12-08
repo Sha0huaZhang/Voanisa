@@ -12,103 +12,13 @@ struct SettingsView: View {
     @State private var ffmpegInstalled = FFmpegLocation.isInstalled
 
     var body: some View {
-        Form {
-            Section("settings.language") {
-                Picker("settings.language", selection: $appLanguageRawValue) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.title).tag(language.rawValue)
-                    }
-                }
-                .labelsHidden()
-                .onChange(of: appLanguageRawValue) { _, newValue in
-                    (AppLanguage(rawValue: newValue) ?? .system).apply()
-                    isConfirmingRestart = true
-                }
-            }
-
-            Section("settings.library") {
-                LabeledContent("settings.songCount") {
-                    Text("\(library.tracks.count)")
-                        .foregroundStyle(.secondary)
-                }
-
-                Text("settings.library.hint")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Button("settings.library.export") {
-                    exportLibrary()
-                }
-                .disabled(library.tracks.isEmpty)
-
-                Text("settings.library.export.hint")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section("settings.wma") {
-                Label {
-                    Text(
-                        ffmpegInstalled
-                            ? LocalizedStringKey("settings.wma.enabled")
-                            : LocalizedStringKey("settings.wma.disabled")
-                    )
-                } icon: {
-                    Image(systemName: ffmpegInstalled ? "checkmark.circle.fill" : "circle.dashed")
-                }
-                .font(.callout)
-
-                Text("settings.wma.hint")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 8) {
-                    Button("settings.wma.setup") {
-                        isShowingWMASetup = true
-                    }
-
-                    if ffmpegInstalled {
-                        Button("settings.wma.remove", role: .destructive) {
-                            FFmpegLocation.removeCopy()
-                            Diagnostics.log("WMA 支持：已删除 ffmpeg 副本")
-                            ffmpegInstalled = FFmpegLocation.isInstalled
-                        }
-                    }
-                }
-
-                Text("settings.wma.license")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section("settings.version") {
-                LabeledContent("settings.version.current") {
-                    Text(AppVersion.current)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-
-                HStack(spacing: 8) {
-                    Button("settings.version.check", action: checkForUpdates)
-                        .disabled(isCheckingVersion)
-
-                    if isCheckingVersion {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("settings.version.checking")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                versionStatus
+        Group {
+            if #available(macOS 26.0, *) {
+                glassLayout
+            } else {
+                formLayout
             }
         }
-        .formStyle(.grouped)
         .sheet(isPresented: $isShowingWMASetup, onDismiss: {
             ffmpegInstalled = FFmpegLocation.isInstalled
         }) {
@@ -121,6 +31,131 @@ struct SettingsView: View {
         } message: {
             Text("settings.language.restart.message")
         }
+    }
+
+    /// macOS 26+ puts each section on a glass card over the soft page grey.
+    private var glassLayout: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                GlassCard(title: "settings.language") { languageContent }
+                GlassCard(title: "settings.library") { libraryContent }
+                GlassCard(title: "settings.wma") { wmaContent }
+                GlassCard(title: "settings.version") { versionContent }
+            }
+            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
+        }
+        // The scroll view's own background has to go, or the page grey never
+        // reaches the glass and every card disappears into the white.
+        .scrollContentBackground(.hidden)
+        .background { GlassPageBackground() }
+    }
+
+    /// Older systems keep the grouped form, unchanged.
+    private var formLayout: some View {
+        Form {
+            Section("settings.language") { languageContent }
+            Section("settings.library") { libraryContent }
+            Section("settings.wma") { wmaContent }
+            Section("settings.version") { versionContent }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Section content, shared by both layouts
+
+    @ViewBuilder
+    private var languageContent: some View {
+        Picker("settings.language", selection: $appLanguageRawValue) {
+            ForEach(AppLanguage.allCases) { language in
+                Text(language.title).tag(language.rawValue)
+            }
+        }
+        .labelsHidden()
+        .onChange(of: appLanguageRawValue) { _, newValue in
+            (AppLanguage(rawValue: newValue) ?? .system).apply()
+            isConfirmingRestart = true
+        }
+    }
+
+    @ViewBuilder
+    private var libraryContent: some View {
+        ValueRow(title: "settings.songCount") { Text("\(library.tracks.count)") }
+
+        Text("settings.library.hint")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+        Button("settings.library.export") {
+            exportLibrary()
+        }
+        .disabled(library.tracks.isEmpty)
+
+        Text("settings.library.export.hint")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var wmaContent: some View {
+        Label {
+            Text(
+                ffmpegInstalled
+                    ? LocalizedStringKey("settings.wma.enabled")
+                    : LocalizedStringKey("settings.wma.disabled")
+            )
+        } icon: {
+            Image(systemName: ffmpegInstalled ? "checkmark.circle.fill" : "circle.dashed")
+        }
+        .font(.callout)
+
+        Text("settings.wma.hint")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+        HStack(spacing: 8) {
+            Button("settings.wma.setup") {
+                isShowingWMASetup = true
+            }
+
+            if ffmpegInstalled {
+                Button("settings.wma.remove", role: .destructive) {
+                    FFmpegLocation.removeCopy()
+                    Diagnostics.log("WMA 支持：已删除 ffmpeg 副本")
+                    ffmpegInstalled = FFmpegLocation.isInstalled
+                }
+            }
+        }
+
+        Text("settings.wma.license")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var versionContent: some View {
+        ValueRow(title: "settings.version.current") { Text(AppVersion.current).textSelection(.enabled) }
+
+        HStack(spacing: 8) {
+            Button("settings.version.check", action: checkForUpdates)
+                .disabled(isCheckingVersion)
+
+            if isCheckingVersion {
+                ProgressView()
+                    .controlSize(.small)
+                Text("settings.version.checking")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+
+        versionStatus
     }
 
     @ViewBuilder

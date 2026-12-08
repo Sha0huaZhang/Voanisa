@@ -9,9 +9,8 @@ enum FFmpegTool: String, CaseIterable, Identifiable {
     case homebrew
     case macPorts
     case fink
-    case finx
     case nix
-    case macWave
+    case summerwave
     case selfBuiltUSRLocal
     case selfBuiltLocal
 
@@ -22,9 +21,8 @@ enum FFmpegTool: String, CaseIterable, Identifiable {
         case .homebrew: return "Homebrew"
         case .macPorts: return "MacPorts"
         case .fink: return "Fink"
-        case .finx: return "Finx"
         case .nix: return "Nix"
-        case .macWave: return "MacWave"
+        case .summerwave: return "Summerwave"
         case .selfBuiltUSRLocal: return String(localized: "wma.tool.selfBuiltUSRLocal")
         case .selfBuiltLocal: return String(localized: "wma.tool.selfBuiltLocal")
         }
@@ -37,9 +35,9 @@ enum FFmpegTool: String, CaseIterable, Identifiable {
         case .homebrew: return "brew install ffmpeg"
         case .macPorts: return "sudo port install ffmpeg"
         case .fink: return "fink install ffmpeg"
-        case .finx: return "finx install ffmpeg"
         case .nix: return "nix profile install nixpkgs#ffmpeg"
-        case .macWave: return "wave install ffmpeg"
+        // Summerwave's product name changed, but its command is still `wave`.
+        case .summerwave: return "wave install ffmpeg"
         case .selfBuiltUSRLocal, .selfBuiltLocal: return nil
         }
     }
@@ -58,18 +56,14 @@ enum FFmpegTool: String, CaseIterable, Identifiable {
             return Self.urls(["/opt/local/bin/ffmpeg"])
         case .fink:
             return Self.urls(["/sw/bin/ffmpeg"])
-        case .finx:
-            return Self.urls([
-                "/opt/finx/bin/ffmpeg", "~/.finx/bin/ffmpeg", "~/.local/finx/bin/ffmpeg"
-            ])
         case .nix:
             return Self.urls([
                 "/nix/var/nix/profiles/default/bin/ffmpeg", "~/.nix-profile/bin/ffmpeg"
             ])
-        case .macWave:
-            // MacWave keeps everything under a configurable base directory, so
-            // its ffmpeg is found through its config rather than a fixed path.
-            return []
+        case .summerwave:
+            // Summerwave always installs into /opt/macwave and links every
+            // command into bin/.
+            return Self.urls(["/opt/macwave/bin/ffmpeg"])
         case .selfBuiltUSRLocal:
             return Self.urls(["/usr/local/bin/ffmpeg", "/usr/local/ffmpeg/bin/ffmpeg"])
         case .selfBuiltLocal:
@@ -82,101 +76,8 @@ enum FFmpegTool: String, CaseIterable, Identifiable {
     }
 }
 
-/// MacWave's own config decides where its packages live.
-///
-/// The system install wins over the user install, exactly as MacWave resolves
-/// it: `/opt/macwave_config/config.json` first, then
-/// `~/.config/macwave_config/config.json`. Both hold `{"base_dir": "…"}`. A
-/// user-level install that keeps its packages directly under `~/.local/macwave`
-/// is the last candidate.
-enum MacWaveConfiguration {
-    static let systemConfigFile = URL(fileURLWithPath: "/opt/macwave_config/config.json")
-
-    static var userConfigFile: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config", isDirectory: true)
-            .appendingPathComponent("macwave_config", isDirectory: true)
-            .appendingPathComponent("config.json")
-    }
-
-    static var userInstallDirectory: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local", isDirectory: true)
-            .appendingPathComponent("macwave", isDirectory: true)
-    }
-
-    /// Every place a MacWave install could be, system first.
-    ///
-    /// Config files that do not exist are skipped, and the plain user install is
-    /// always last, so a missing config still finds an existing `~/.local/macwave`.
-    static func baseDirectories(
-        systemConfig: URL = systemConfigFile,
-        userConfig: URL = userConfigFile,
-        userInstall: URL = userInstallDirectory
-    ) -> [URL] {
-        var directories: [URL] = []
-        for file in [systemConfig, userConfig] {
-            if let directory = baseDirectory(inConfig: file) { directories.append(directory) }
-        }
-        directories.append(userInstall)
-        return directories
-    }
-
-    /// The base directory of an installed MacWave, or `nil` when none of the
-    /// candidates actually holds an ffmpeg.
-    static func installedBaseDirectory(
-        systemConfig: URL = systemConfigFile,
-        userConfig: URL = userConfigFile,
-        userInstall: URL = userInstallDirectory
-    ) -> URL? {
-        baseDirectories(
-            systemConfig: systemConfig,
-            userConfig: userConfig,
-            userInstall: userInstall
-        )
-        .first { binary(inBaseDirectory: $0) != nil }
-    }
-
-    private static func baseDirectory(inConfig file: URL) -> URL? {
-        guard let data = try? Data(contentsOf: file),
-              let json = try? JSONSerialization.jsonObject(with: data),
-              let object = json as? [String: Any],
-              let raw = object["base_dir"] as? String,
-              !raw.isEmpty else {
-            return nil
-        }
-        return URL(
-            fileURLWithPath: (raw as NSString).expandingTildeInPath,
-            isDirectory: true
-        )
-    }
-
-    /// MacWave installs each package as `bin/<name>@<version>/<binary>` and adds
-    /// a plain `links/<name>` symlink to the newest one.
-    static func binary(inBaseDirectory base: URL) -> URL? {
-        let link = base.appendingPathComponent("links", isDirectory: true)
-            .appendingPathComponent("ffmpeg")
-        if isExecutable(link) { return link.resolvingSymlinksInPath() }
-
-        let bin = base.appendingPathComponent("bin", isDirectory: true)
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: bin.path)) ?? []
-        let versions = entries
-            .filter { $0.hasPrefix("ffmpeg@") }
-            .sorted { left, right in
-                let leftVersion = String(left.dropFirst("ffmpeg@".count))
-                let rightVersion = String(right.dropFirst("ffmpeg@".count))
-                return VersionCheck.isNewer(leftVersion, than: rightVersion)
-            }
-        for version in versions {
-            let candidate = bin.appendingPathComponent(version, isDirectory: true)
-                .appendingPathComponent("ffmpeg")
-            if isExecutable(candidate) { return candidate }
-        }
-
-        let plain = bin.appendingPathComponent("ffmpeg")
-        return isExecutable(plain) ? plain : nil
-    }
-
+extension FFmpegTool {
+    /// True when the path exists, is not a directory, and can be executed.
     static func isExecutable(_ url: URL) -> Bool {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
@@ -214,9 +115,9 @@ enum FFmpegLocation {
         let environment = ProcessInfo.processInfo.environment
         if let override = environment[environmentKey], !override.isEmpty {
             let url = URL(fileURLWithPath: (override as NSString).expandingTildeInPath)
-            return MacWaveConfiguration.isExecutable(url) ? url : nil
+            return FFmpegTool.isExecutable(url) ? url : nil
         }
-        return MacWaveConfiguration.isExecutable(copyURL) ? copyURL : nil
+        return FFmpegTool.isExecutable(copyURL) ? copyURL : nil
     }
 
     static var isInstalled: Bool { binary != nil }
@@ -224,19 +125,11 @@ enum FFmpegLocation {
     /// Finds the ffmpeg a tool installed, and only that tool's: silently
     /// substituting another binary would make the wizard's question pointless.
     static func resolve(_ tool: FFmpegTool) -> URL? {
-        if tool == .macWave {
-            for base in MacWaveConfiguration.baseDirectories() {
-                if let binary = MacWaveConfiguration.binary(inBaseDirectory: base) {
-                    return binary
-                }
-            }
-            return nil
-        }
-        return firstExecutable(in: tool.searchPaths)
+        firstExecutable(in: tool.searchPaths)
     }
 
     static func firstExecutable(in paths: [URL]) -> URL? {
-        for path in paths where MacWaveConfiguration.isExecutable(path) {
+        for path in paths where FFmpegTool.isExecutable(path) {
             return path.resolvingSymlinksInPath()
         }
         return nil
@@ -251,7 +144,7 @@ enum FFmpegLocation {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let url = URL(fileURLWithPath: (trimmed as NSString).expandingTildeInPath)
-        return MacWaveConfiguration.isExecutable(url) ? url.resolvingSymlinksInPath() : nil
+        return FFmpegTool.isExecutable(url) ? url.resolvingSymlinksInPath() : nil
     }
 
     static var searchDirectories: [URL] {
@@ -272,7 +165,7 @@ enum FFmpegLocation {
     static func scanPath() -> URL? {
         for directory in searchDirectories {
             let candidate = directory.appendingPathComponent("ffmpeg")
-            if MacWaveConfiguration.isExecutable(candidate) {
+            if FFmpegTool.isExecutable(candidate) {
                 return candidate.resolvingSymlinksInPath()
             }
         }
@@ -282,7 +175,7 @@ enum FFmpegLocation {
     /// Copies a user-supplied ffmpeg into Voanisa's folder.
     static func install(from source: URL, to destination: URL = copyURL) throws {
         let resolved = source.resolvingSymlinksInPath()
-        guard MacWaveConfiguration.isExecutable(resolved) else {
+        guard FFmpegTool.isExecutable(resolved) else {
             throw FFmpegSetupError.notExecutable
         }
         let target = destination.resolvingSymlinksInPath()

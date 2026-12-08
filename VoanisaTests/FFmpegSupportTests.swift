@@ -29,9 +29,9 @@ final class FFmpegSupportTests: XCTestCase {
         XCTAssertEqual(FFmpegTool.homebrew.installCommand, "brew install ffmpeg")
         XCTAssertEqual(FFmpegTool.macPorts.installCommand, "sudo port install ffmpeg")
         XCTAssertEqual(FFmpegTool.fink.installCommand, "fink install ffmpeg")
-        XCTAssertEqual(FFmpegTool.finx.installCommand, "finx install ffmpeg")
         XCTAssertEqual(FFmpegTool.nix.installCommand, "nix profile install nixpkgs#ffmpeg")
-        XCTAssertEqual(FFmpegTool.macWave.installCommand, "wave install ffmpeg")
+        // Summerwave renamed itself, but its command is still `wave`.
+        XCTAssertEqual(FFmpegTool.summerwave.installCommand, "wave install ffmpeg")
         XCTAssertNil(FFmpegTool.selfBuiltUSRLocal.installCommand)
         XCTAssertNil(FFmpegTool.selfBuiltLocal.installCommand)
     }
@@ -39,7 +39,7 @@ final class FFmpegSupportTests: XCTestCase {
     func testInstallingToolsKeepTheWizardOrder() {
         XCTAssertEqual(
             FFmpegTool.installingTools,
-            [.homebrew, .macPorts, .fink, .finx, .nix, .macWave]
+            [.homebrew, .macPorts, .fink, .nix, .summerwave]
         )
     }
 
@@ -114,103 +114,16 @@ final class FFmpegSupportTests: XCTestCase {
         XCTAssertFalse(FFmpeg.runs(root.appendingPathComponent("missing")))
     }
 
-    // MARK: - MacWave
+    // MARK: - Summerwave
 
-    func testMacWaveConfigPrefersTheSystemInstall() throws {
-        let systemBase = root.appendingPathComponent("system-base", isDirectory: true)
-        let userBase = root.appendingPathComponent("user-base", isDirectory: true)
-        let systemConfig = root.appendingPathComponent("opt/macwave_config/config.json")
-        let userConfig = root.appendingPathComponent("home/.config/macwave_config/config.json")
-
-        try write(#"{"base_dir": "\#(systemBase.path)"}"#, to: systemConfig)
-        try write(#"{"base_dir": "\#(userBase.path)"}"#, to: userConfig)
-
-        let userInstall = root.appendingPathComponent(".local/macwave", isDirectory: true)
-        let resolved = MacWaveConfiguration.baseDirectories(
-            systemConfig: systemConfig,
-            userConfig: userConfig,
-            userInstall: userInstall
-        )
-        XCTAssertEqual(resolved.first?.standardizedFileURL, systemBase.standardizedFileURL)
-        XCTAssertEqual(resolved[1].standardizedFileURL, userBase.standardizedFileURL)
-
-        try FileManager.default.removeItem(at: systemConfig)
-        let fallback = MacWaveConfiguration.baseDirectories(
-            systemConfig: systemConfig,
-            userConfig: userConfig,
-            userInstall: userInstall
-        )
-        XCTAssertEqual(fallback.first?.standardizedFileURL, userBase.standardizedFileURL)
-    }
-
-    func testMacWaveConfigRejectsBrokenOrMissingFiles() throws {
-        let config = root.appendingPathComponent("broken/config.json")
-        try write("not json", to: config)
-
-        let userInstall = root.appendingPathComponent(".local/macwave", isDirectory: true)
+    func testSummerwaveUsesItsFixedDirectory() {
+        // Summerwave always installs into /opt/macwave, so no config file is
+        // consulted and no user-level directory is considered.
         XCTAssertEqual(
-            MacWaveConfiguration.baseDirectories(
-                systemConfig: config,
-                userConfig: root.appendingPathComponent("absent.json"),
-                userInstall: userInstall
-            ).map(\.standardizedFileURL),
-            [userInstall.standardizedFileURL]
+            FFmpegTool.summerwave.searchPaths.map(\.path),
+            ["/opt/macwave/bin/ffmpeg"]
         )
-        XCTAssertNil(MacWaveConfiguration.installedBaseDirectory(
-            systemConfig: config,
-            userConfig: root.appendingPathComponent("absent.json"),
-            userInstall: userInstall
-        ))
-    }
-
-    func testMacWaveFindsTheNewestVersionedBinary() throws {
-        let base = root.appendingPathComponent("macwave", isDirectory: true)
-        try writeExecutable(to: base.appendingPathComponent("bin/ffmpeg@1.0.0/ffmpeg"))
-        try writeExecutable(to: base.appendingPathComponent("bin/ffmpeg@1.9.0/ffmpeg"))
-        try writeExecutable(to: base.appendingPathComponent("bin/ffmpeg@1.10.0/ffmpeg"))
-
-        let binary = try XCTUnwrap(MacWaveConfiguration.binary(inBaseDirectory: base))
-
-        XCTAssertEqual(binary.path, base.appendingPathComponent("bin/ffmpeg@1.10.0/ffmpeg").path)
-    }
-
-    func testMacWavePrefersTheLinksSymlink() throws {
-        let base = root.appendingPathComponent("macwave", isDirectory: true)
-        let versioned = base.appendingPathComponent("bin/ffmpeg@9.0.2/ffmpeg")
-        try writeExecutable(to: versioned)
-
-        let links = base.appendingPathComponent("links", isDirectory: true)
-        try FileManager.default.createDirectory(at: links, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(
-            at: links.appendingPathComponent("ffmpeg"),
-            withDestinationURL: versioned
-        )
-
-        let binary = try XCTUnwrap(MacWaveConfiguration.binary(inBaseDirectory: base))
-        XCTAssertEqual(binary.standardizedFileURL, versioned.standardizedFileURL)
-    }
-
-    func testMacWaveFallsBackToTheLocalInstall() throws {
-        let userInstall = root.appendingPathComponent(".local/macwave", isDirectory: true)
-        try writeExecutable(to: userInstall.appendingPathComponent("bin/ffmpeg@9.0.2/ffmpeg"))
-
-        let directories = MacWaveConfiguration.baseDirectories(
-            systemConfig: root.appendingPathComponent("absent-system.json"),
-            userConfig: root.appendingPathComponent("absent-user.json"),
-            userInstall: userInstall
-        )
-
-        XCTAssertEqual(directories.last?.standardizedFileURL, userInstall.standardizedFileURL)
-        XCTAssertNotNil(MacWaveConfiguration.binary(inBaseDirectory: try XCTUnwrap(directories.last)))
-    }
-
-    func testMacWaveWithoutPackagesHasNoBinary() throws {
-        let base = root.appendingPathComponent("empty-macwave", isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: base.appendingPathComponent("bin", isDirectory: true),
-            withIntermediateDirectories: true
-        )
-        XCTAssertNil(MacWaveConfiguration.binary(inBaseDirectory: base))
+        XCTAssertEqual(FFmpegTool.summerwave.title, "Summerwave")
     }
 
     func testFirstExecutableSkipsMissingAndNonExecutableEntries() throws {
@@ -387,12 +300,8 @@ final class FFmpegSupportTests: XCTestCase {
     /// Any ffmpeg on this Mac, so the end-to-end test runs where one exists and
     /// is skipped where it does not.
     private func availableFFmpeg() -> URL? {
-        for tool in FFmpegTool.allCases where tool != .macWave {
+        for tool in FFmpegTool.allCases {
             if let url = FFmpegLocation.resolve(tool) { return url }
-        }
-        if let base = MacWaveConfiguration.installedBaseDirectory(),
-           let binary = MacWaveConfiguration.binary(inBaseDirectory: base) {
-            return binary
         }
         return FFmpegLocation.scanPath()
     }

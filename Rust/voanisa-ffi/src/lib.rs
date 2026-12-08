@@ -8,7 +8,7 @@ use std::path::Path;
 use voanisa_core::{
     hash_file, import_snapshot, inspect, read_tags, probe_path, write_artwork, write_snapshot,
     write_square_cover, write_tags, AudioDecoder, NewTrack, ProbeResult, Store, StoreError,
-    TagWrite, TrackUpdate,
+    TagWrite, TrackUpdate, CURRENT_SCHEMA_VERSION,
 };
 
 #[derive(Deserialize)]
@@ -27,6 +27,30 @@ struct RenamePlaylistPayload {
 struct PlaylistTracksPayload {
     playlist_id: String,
     track_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct NewAlbumPayload {
+    id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct RenameAlbumPayload {
+    id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct AlbumTracksPayload {
+    album_id: String,
+    track_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct AlbumCoverPayload {
+    id: String,
+    cover_file_name: Option<String>,
 }
 
 const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "\0");
@@ -684,6 +708,141 @@ pub extern "C" fn voanisa_set_playlist_tracks_json(
 }
 
 #[no_mangle]
+pub extern "C" fn voanisa_albums_json(path: *const c_char) -> *mut c_char {
+    let path = match c_string_arg(path, "path") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+
+    guard(move || {
+        with_store(&path, |store| match store.list_albums() {
+            Ok(albums) => success_json(&albums),
+            Err(error) => store_error_json(&error),
+        })
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn voanisa_create_album_json(
+    path: *const c_char,
+    payload: *const c_char,
+) -> *mut c_char {
+    let path = match c_string_arg(path, "path") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+    let payload = match c_string_arg(payload, "payload") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+
+    guard(move || match parse_json::<NewAlbumPayload>(&payload) {
+        Ok(payload) => with_store(&path, |store| match store.create_album(&payload.id, &payload.name) {
+            Ok(album) => success_json(&album),
+            Err(error) => store_error_json(&error),
+        }),
+        Err(error) => message_error_json(&error, "invalid_json"),
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn voanisa_rename_album_json(
+    path: *const c_char,
+    payload: *const c_char,
+) -> *mut c_char {
+    let path = match c_string_arg(path, "path") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+    let payload = match c_string_arg(payload, "payload") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+
+    guard(move || match parse_json::<RenameAlbumPayload>(&payload) {
+        Ok(payload) => with_store(&path, |store| {
+            match store.rename_album(&payload.id, &payload.name) {
+                Ok(()) => ok_json(),
+                Err(error) => store_error_json(&error),
+            }
+        }),
+        Err(error) => message_error_json(&error, "invalid_json"),
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn voanisa_set_album_cover_json(
+    path: *const c_char,
+    payload: *const c_char,
+) -> *mut c_char {
+    let path = match c_string_arg(path, "path") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+    let payload = match c_string_arg(payload, "payload") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+
+    guard(move || match parse_json::<AlbumCoverPayload>(&payload) {
+        Ok(payload) => with_store(&path, |store| {
+            match store.set_album_cover(&payload.id, payload.cover_file_name.as_deref()) {
+                Ok(()) => ok_json(),
+                Err(error) => store_error_json(&error),
+            }
+        }),
+        Err(error) => message_error_json(&error, "invalid_json"),
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn voanisa_delete_album_json(
+    path: *const c_char,
+    id: *const c_char,
+) -> *mut c_char {
+    let path = match c_string_arg(path, "path") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+    let id = match c_string_arg(id, "id") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+
+    guard(move || {
+        with_store(&path, |store| match store.delete_album(&id) {
+            Ok(deleted) => success_json(&json!({ "deleted": deleted })),
+            Err(error) => store_error_json(&error),
+        })
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn voanisa_set_album_tracks_json(
+    path: *const c_char,
+    payload: *const c_char,
+) -> *mut c_char {
+    let path = match c_string_arg(path, "path") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+    let payload = match c_string_arg(payload, "payload") {
+        Ok(value) => value,
+        Err(error) => return to_c_string(message_error_json(&error, "invalid_argument")),
+    };
+
+    guard(move || match parse_json::<AlbumTracksPayload>(&payload) {
+        Ok(payload) => with_store(&path, |store| {
+            match store.set_album_tracks(&payload.album_id, &payload.track_ids) {
+                Ok(()) => ok_json(),
+                Err(error) => store_error_json(&error),
+            }
+        }),
+        Err(error) => message_error_json(&error, "invalid_json"),
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn voanisa_string_free(value: *mut c_char) {
     if !value.is_null() {
         unsafe {
@@ -729,7 +888,7 @@ fn store_error_json(error: &StoreError) -> String {
         StoreError::NotFound => "not_found",
         StoreError::InvalidReorder => "invalid_reorder",
         StoreError::DuplicateTrack => "duplicate_track",
-        StoreError::InvalidPlaylistName => "invalid_name",
+        StoreError::InvalidPlaylistName | StoreError::InvalidAlbumName => "invalid_name",
         StoreError::UnsupportedSchema { .. } => "schema",
         StoreError::Sqlite(_) => "sqlite",
     };
@@ -804,6 +963,63 @@ mod tests {
             "date_added": 0.0
         })
         .to_string()
+    }
+
+    #[test]
+    fn album_roundtrip_through_c_abi() {
+        let path = temp_db();
+        let path_c = c(path.to_string_lossy().as_ref());
+
+        let track = c(&track_json("t1", "One"));
+        let inserted = take(voanisa_insert_track_json(path_c.as_ptr(), track.as_ptr()));
+        assert_eq!(inserted["ok"], true);
+
+        let created = take(voanisa_create_album_json(
+            path_c.as_ptr(),
+            c(&json!({"id": "al1", "name": "Autumn"}).to_string()).as_ptr(),
+        ));
+        assert_eq!(created["ok"], true);
+        assert_eq!(created["data"]["name"], "Autumn");
+        assert_eq!(created["data"]["cover_file_name"], Value::Null);
+
+        let cover = take(voanisa_set_album_cover_json(
+            path_c.as_ptr(),
+            c(&json!({"id": "al1", "cover_file_name": "al1.jpg"}).to_string()).as_ptr(),
+        ));
+        assert_eq!(cover["ok"], true);
+
+        let members = take(voanisa_set_album_tracks_json(
+            path_c.as_ptr(),
+            c(&json!({"album_id": "al1", "track_ids": ["t1"]}).to_string()).as_ptr(),
+        ));
+        assert_eq!(members["ok"], true);
+
+        let renamed = take(voanisa_rename_album_json(
+            path_c.as_ptr(),
+            c(&json!({"id": "al1", "name": "Spring"}).to_string()).as_ptr(),
+        ));
+        assert_eq!(renamed["ok"], true);
+
+        let listed = take(voanisa_albums_json(path_c.as_ptr()));
+        assert_eq!(listed["ok"], true);
+        assert_eq!(listed["data"][0]["name"], "Spring");
+        assert_eq!(listed["data"][0]["cover_file_name"], "al1.jpg");
+        assert_eq!(listed["data"][0]["track_ids"][0], "t1");
+
+        let invalid = take(voanisa_create_album_json(
+            path_c.as_ptr(),
+            c(&json!({"id": "al2", "name": "  "}).to_string()).as_ptr(),
+        ));
+        assert_eq!(invalid["ok"], false);
+
+        let deleted = take(voanisa_delete_album_json(path_c.as_ptr(), c("al1").as_ptr()));
+        assert_eq!(deleted["data"]["deleted"], true);
+        assert!(take(voanisa_albums_json(path_c.as_ptr()))["data"]
+            .as_array()
+            .expect("array")
+            .is_empty());
+
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]
@@ -983,7 +1199,7 @@ mod tests {
         let path = temp_db();
         let path_c = c(path.to_string_lossy().as_ref());
         let result = take(voanisa_schema_version_json(path_c.as_ptr()));
-        assert_eq!(result["data"]["version"], 1);
+        assert_eq!(result["data"]["version"], CURRENT_SCHEMA_VERSION);
         std::fs::remove_file(path).ok();
     }
 }

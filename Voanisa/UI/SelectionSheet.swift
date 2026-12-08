@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// One selectable line in a `SelectionSheet`.
@@ -19,8 +20,16 @@ struct SelectionRow: Identifiable {
 struct SelectionSheet: View {
     let title: LocalizedStringKey
     let rows: [SelectionRow]
-    /// Shows a name field when set, e.g. when creating a playlist.
+    /// Shows a name field when set, e.g. when creating a playlist or an album.
     var namePlaceholder: LocalizedStringKey?
+    /// Label in front of the name field.
+    var nameLabel: LocalizedStringKey = "sidebar.playlistName"
+    /// Duplicate-name hint shown under the field.
+    var duplicateMessage: LocalizedStringKey = "sidebar.duplicatePlaylist"
+    /// Empty-name hint shown under the field.
+    var requiredMessage: LocalizedStringKey = "sidebar.nameRequired"
+    /// Maximum number of characters the name may hold.
+    var nameLimit: Int = LibraryLimits.playlistName
     var nameExists: (String) -> Bool = { _ in false }
     var initialSelection: Set<UUID> = []
     var allowsMultiple = true
@@ -38,6 +47,9 @@ struct SelectionSheet: View {
     @State private var query = ""
     @State private var selected: Set<UUID> = []
     @State private var didAttempt = false
+    /// The row a range starts from: the last row clicked without Shift. A
+    /// Shift-click selects from here through the clicked row, Apple Music style.
+    @State private var anchorID: UUID?
     /// Where each row sits on screen, used to map a drag to row indices.
     @State private var rowFrames: [UUID: CGRect] = [:]
     /// The selection as it was when the drag started: every update recomputes the
@@ -88,23 +100,23 @@ struct SelectionSheet: View {
 
             if let namePlaceholder {
                 HStack(spacing: 8) {
-                    Text("sidebar.playlistName")
+                    Text(nameLabel)
                         .foregroundColor(.secondary)
                     TextField(namePlaceholder, text: $name)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: name) { _, newValue in
-                            if newValue.count > LibraryLimits.playlistName {
-                                name = String(newValue.prefix(LibraryLimits.playlistName))
+                            if newValue.count > nameLimit {
+                                name = String(newValue.prefix(nameLimit))
                             }
                         }
                 }
 
                 if isDuplicate {
-                    Text("sidebar.duplicatePlaylist")
+                    Text(duplicateMessage)
                         .font(.caption)
                         .foregroundColor(.red)
                 } else if needsName {
-                    Text("sidebar.nameRequired")
+                    Text(requiredMessage)
                         .font(.caption)
                         .foregroundColor(.red)
                 }
@@ -174,7 +186,7 @@ struct SelectionSheet: View {
                 SelectionPickRow(
                     row: row,
                     isSelected: selected.contains(row.id),
-                    onToggle: { toggle(row.id) },
+                    onToggle: { extend in handleTap(row.id, extend: extend) },
                     onDragAcross: { startY, currentY in
                         extendSelection(startY: startY, currentY: currentY)
                     },
@@ -264,6 +276,27 @@ struct SelectionSheet: View {
         }
     }
 
+    /// Handles a row click. A plain click toggles the row and starts a new
+    /// range anchor; a Shift-click selects every visible row between the anchor
+    /// and the clicked row, the way Apple Music selects a range.
+    private func handleTap(_ id: UUID, extend: Bool) {
+        if extend,
+           allowsMultiple,
+           let anchorID,
+           let range = visibleRange(from: anchorID, to: id) {
+            selected = Set(range)
+            return
+        }
+        toggle(id)
+        anchorID = id
+    }
+
+    /// The rows lying between two visible rows, inclusive. Filters the same
+    /// `visibleRows` the list shows, so a search narrows the range with it.
+    private func visibleRange(from start: UUID, to end: UUID) -> [UUID]? {
+        RowRangeSelect.between(start, end, in: visibleRows.map(\.id))
+    }
+
     /// Selects every row between the drag's starting row and the pointer.
     ///
     /// Each update recomputes the range from the selection captured when the drag
@@ -309,7 +342,9 @@ struct SelectionSheet: View {
 private struct SelectionPickRow: View {
     let row: SelectionRow
     let isSelected: Bool
-    let onToggle: () -> Void
+    /// Called on click; the Bool is true when Shift is held, so the sheet can
+    /// extend the selection into a range.
+    let onToggle: (Bool) -> Void
     /// Reports the drag's start and current Y (global coordinates).
     let onDragAcross: (CGFloat, CGFloat) -> Void
     let onDragEnded: () -> Void
@@ -374,7 +409,9 @@ private struct SelectionPickRow: View {
                 )
             }
         )
-        .onTapGesture { onToggle() }
+        .onTapGesture {
+            onToggle(NSEvent.modifierFlags.contains(.shift))
+        }
         // Coexists with the tap: only a move of 3pt or more counts as a drag,
         // so a plain click still toggles a single row.
         .simultaneousGesture(

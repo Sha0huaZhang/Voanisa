@@ -17,7 +17,7 @@ A local music library for macOS, in the visual spirit of Elysia.
 
 [Click here to Downloads](https://voanisa.macwave.org/Downloads/)
 
-This repository contains **Voanisa 1.1.1**. Every imported audio file
+This repository contains **Voanisa 1.2**. Every imported audio file
 becomes one song in a self-contained library. Audio is copied into the library,
 named by the user, given a square cover, and played locally — no Apple Music
 dependency and no files written outside the library.
@@ -45,15 +45,19 @@ GitHub's language bar so it reflects the two languages the project is written in
 - Edit metadata and replace or remove the cover at any time from the row menu;
   title, artist, album and track numbers are written back into the audio file
 - Create playlists, add or remove songs, rename and delete them
+- Create your own albums: name one, pick its cover, choose songs from the
+  library, and read it back in disc and track order
+- Shift-click in the song picker selects a whole range at once
 - Move a song to the Trash from the row menu, with Delete or with ⌘⌫
 - Previous/next follows the list currently on screen — the library or a
   playlist — never an unrelated queue
 - Songs without a cover use a gray music-note placeholder everywhere
 - Copy audio into `~/Music/Voanisa`, leaving the originals untouched
-- Local playback with play/pause, previous/next, seek, volume, repeat and media keys;
-  the Rust core decodes every supported format
+- Local playback with play/pause, previous/next, seek, volume, repeat, shuffle and
+  media keys; the Rust core decodes every supported format
 - Search, drag-to-reorder, hover play button and double-click to play
-- Elysia-style clean list: artwork on the left, title over artist, red now-playing state
+- Elysia-style clean list: artwork on the left, title over artist, red now-playing state,
+  white content area with soft row separators and a glass transport bar
 - English and Simplified Chinese interface
 
 ### Supported formats
@@ -155,8 +159,8 @@ xattr -dr com.apple.quarantine /Applications/Voanisa.app
 
 ## App icon
 
-The checked-in icon is temporary artwork. Replace
-`images/Voanisa-icon-1024.png` and regenerate the full size set:
+The icon artwork lives in `images/Voanisa-icon-1024.png`. Replace it and
+regenerate the full size set:
 
 ```sh
 python3 Scripts/generate-appicon.py images/Voanisa-icon-1024.png

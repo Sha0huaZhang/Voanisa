@@ -7,6 +7,7 @@ import Foundation
 final class LibraryController: ObservableObject {
     @Published private(set) var tracks: [Track] = []
     @Published private(set) var playlists: [Playlist] = []
+    @Published private(set) var albums: [Album] = []
     @Published var searchText = ""
 
     var onError: ((String) -> Void)?
@@ -32,12 +33,39 @@ final class LibraryController: ObservableObject {
         LibraryStore.migrateIfNeeded(tracks)
         playlists = LibraryStore.loadPlaylists()
         LibraryStore.migratePlaylistsIfNeeded(playlists, tracks: tracks)
-        truncateOverlongPlaylistNames()
+        albums = LibraryStore.loadAlbums()
+        LibraryStore.migrateAlbumsIfNeeded(albums, tracks: tracks)
+        truncateOverlongNames()
     }
 
     /// Older builds accepted names of any length. A 40 000-character one stalls
     /// the sidebar layout before the user can rename it, so shorten it here —
     /// at load time, on the way in — and write the shortened name back.
+    private func truncateOverlongNames() {
+        truncateOverlongPlaylistNames()
+        truncateOverlongAlbumNames()
+    }
+
+    private func truncateOverlongAlbumNames() {
+        for index in albums.indices {
+            let stored = albums[index].name
+            let shortened = LibraryLimits.normalized(stored, limit: LibraryLimits.albumName)
+            guard !shortened.isEmpty, shortened != stored else { continue }
+
+            do {
+                try RustStore.renameAlbum(
+                    path: LibraryLocation.databaseURL,
+                    id: albums[index].id.uuidString,
+                    name: shortened
+                ).get()
+                albums[index].name = shortened
+                Diagnostics.log("专辑名过长，已缩短（\(stored.count) → \(shortened.count) 个字符）")
+            } catch {
+                reportAlbumError(error, context: "library.album.shorten")
+            }
+        }
+    }
+
     private func truncateOverlongPlaylistNames() {
         for index in playlists.indices {
             let stored = playlists[index].name
@@ -79,7 +107,7 @@ final class LibraryController: ObservableObject {
 
     func save() {
         do {
-            try LibraryStore.save(tracks, playlists: playlists)
+            try LibraryStore.save(tracks, playlists: playlists, albums: albums)
         } catch {
             Diagnostics.error(error.localizedDescription, context: "library.save")
             onError?(error.localizedDescription)
@@ -88,7 +116,12 @@ final class LibraryController: ObservableObject {
 
     func exportLibrary(to url: URL) {
         do {
-            try LibraryStore.exportJSON(tracks, playlists: playlists, to: url)
+            try LibraryStore.exportJSON(
+                tracks,
+                playlists: playlists,
+                albums: albums,
+                to: url
+            )
             Diagnostics.log("Exported \(tracks.count) tracks to \(url.path)")
         } catch {
             Diagnostics.error(error.localizedDescription, context: "library.export")
@@ -302,6 +335,194 @@ final class LibraryController: ObservableObject {
         } catch {
             reportPlaylistError(error, context: "library.playlist.tracks")
         }
+    }
+
+    // MARK: - Albums
+
+    func album(id: UUID) -> Album? {
+        albums.first { $0.id == id }
+    }
+
+    /// The album's songs in record order (disc, then track number).
+    func tracks(in album: Album) -> [Track] {
+        album.orderedTracks(from: tracks)
+    }
+
+    /// Creates an album and, when given, stores its square cover.
+    @discardableResult
+    func createAlbum(
+        name: String,
+        coverJPEG: Data? = nil,
+        trackIDs: [UUID] = []
+    ) -> Album? {
+        let trimmed = LibraryLimits.normalized(name, limit: LibraryLimits.albumName)
+        guard !trimmed.isEmpty else { return nil }
+
+        var album = Album(name: trimmed)
+        do {
+            _ = try RustStore.createAlbum(
+                path: LibraryLocation.databaseURL,
+                id: album.id.uuidString,
+                name: album.name
+            ).get()
+
+            if let coverJPEG, let fileName = writeAlbumCover(coverJPEG, for: album.id) {
+                try RustStore.setAlbumCover(
+                    path: LibraryLocation.databaseURL,
+                    id: album.id.uuidString,
+                    fileName: fileName
+                ).get()
+                album.coverFileName = fileName
+            }
+
+            albums.append(album)
+            save()
+
+            let valid = Set(tracks.map(\.id))
+            let chosen = trackIDs.filter(valid.contains)
+            if !chosen.isEmpty {
+                setAlbumTracks(chosen, for: album.id)
+            }
+
+            Diagnostics.log("创建专辑《\(album.name)》")
+            return albums.first { $0.id == album.id } ?? album
+        } catch {
+            reportAlbumError(error, context: "library.album.create")
+            return nil
+        }
+    }
+
+    func renameAlbum(_ album: Album, to name: String) {
+        let trimmed = LibraryLimits.normalized(name, limit: LibraryLimits.albumName)
+        guard !trimmed.isEmpty,
+              let index = albums.firstIndex(where: { $0.id == album.id }) else {
+            return
+        }
+
+        do {
+            try RustStore.renameAlbum(
+                path: LibraryLocation.databaseURL,
+                id: album.id.uuidString,
+                name: trimmed
+            ).get()
+            albums[index].name = trimmed
+            save()
+        } catch {
+            reportAlbumError(error, context: "library.album.rename")
+        }
+    }
+
+    func deleteAlbum(_ album: Album) {
+        do {
+            _ = try RustStore.deleteAlbum(
+                path: LibraryLocation.databaseURL,
+                id: album.id.uuidString
+            ).get()
+            removeAlbumCover(named: album.coverFileName)
+            albums.removeAll { $0.id == album.id }
+            save()
+            Diagnostics.log("删除专辑《\(album.name)》")
+        } catch {
+            reportAlbumError(error, context: "library.album.delete")
+        }
+    }
+
+    /// Replaces the album's cover, or clears it with `nil`.
+    func setAlbumCover(_ album: Album, jpeg: Data?) {
+        guard let index = albums.firstIndex(where: { $0.id == album.id }) else { return }
+        let previous = albums[index].coverFileName
+
+        do {
+            let fileName: String?
+            if let jpeg {
+                guard let written = writeAlbumCover(jpeg, for: album.id) else {
+                    onError?(String(localized: "error.cover"))
+                    return
+                }
+                fileName = written
+            } else {
+                fileName = nil
+            }
+
+            try RustStore.setAlbumCover(
+                path: LibraryLocation.databaseURL,
+                id: album.id.uuidString,
+                fileName: fileName
+            ).get()
+            albums[index].coverFileName = fileName
+            if fileName != previous {
+                removeAlbumCover(named: previous)
+            }
+            save()
+        } catch {
+            reportAlbumError(error, context: "library.album.cover")
+        }
+    }
+
+    func add(_ track: Track, toAlbum albumID: UUID) {
+        guard let album = album(id: albumID),
+              !album.trackIDs.contains(track.id) else {
+            return
+        }
+        setAlbumTracks(album.trackIDs + [track.id], for: albumID)
+    }
+
+    func remove(_ track: Track, fromAlbum albumID: UUID) {
+        guard let album = album(id: albumID) else { return }
+        setAlbumTracks(album.trackIDs.filter { $0 != track.id }, for: albumID)
+    }
+
+    func setAlbumTracks(_ trackIDs: [UUID], for albumID: UUID) {
+        guard let index = albums.firstIndex(where: { $0.id == albumID }) else {
+            return
+        }
+
+        var seen = Set<UUID>()
+        let unique = trackIDs.filter { seen.insert($0).inserted }
+
+        do {
+            try RustStore.setAlbumTracks(
+                path: LibraryLocation.databaseURL,
+                id: albumID.uuidString,
+                trackIDs: unique.map(\.uuidString)
+            ).get()
+            albums[index].trackIDs = unique
+            save()
+        } catch {
+            reportAlbumError(error, context: "library.album.tracks")
+        }
+    }
+
+    /// Writes a square JPEG named after the album plus a token, so a replaced
+    /// cover is a new file and no image cache can show the old one.
+    private func writeAlbumCover(_ jpeg: Data, for id: UUID) -> String? {
+        let fileName = "\(id.uuidString)-\(UUID().uuidString.prefix(8)).jpg"
+        do {
+            try FileManager.default.createDirectory(
+                at: LibraryLocation.albumCoversURL,
+                withIntermediateDirectories: true
+            )
+            try jpeg.write(
+                to: LibraryLocation.albumCoverURL(for: fileName),
+                options: .atomic
+            )
+            return fileName
+        } catch {
+            Diagnostics.error(error.localizedDescription, context: "library.album.cover.write")
+            return nil
+        }
+    }
+
+    private func removeAlbumCover(named fileName: String?) {
+        guard let fileName else { return }
+        try? FileManager.default.removeItem(
+            at: LibraryLocation.albumCoverURL(for: fileName)
+        )
+    }
+
+    private func reportAlbumError(_ error: Error, context: String) {
+        Diagnostics.error(error.localizedDescription, context: context)
+        onError?(error.localizedDescription)
     }
 
     private func reportPlaylistError(_ error: Error, context: String) {

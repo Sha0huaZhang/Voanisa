@@ -3,7 +3,7 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-pub const CURRENT_SCHEMA_VERSION: i32 = 1;
+pub const CURRENT_SCHEMA_VERSION: i32 = 2;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -12,6 +12,7 @@ pub enum StoreError {
     InvalidReorder,
     DuplicateTrack,
     InvalidPlaylistName,
+    InvalidAlbumName,
     NotFound,
 }
 
@@ -28,6 +29,9 @@ impl fmt::Display for StoreError {
             }
             StoreError::InvalidPlaylistName => {
                 write!(formatter, "playlist name cannot be empty")
+            }
+            StoreError::InvalidAlbumName => {
+                write!(formatter, "album name cannot be empty")
             }
             StoreError::DuplicateTrack => write!(formatter, "track list contains duplicate ids"),
             StoreError::NotFound => write!(formatter, "not found"),
@@ -116,6 +120,13 @@ pub fn migrate(connection: &Connection) -> Result<(), StoreError> {
         transaction.commit()?;
     }
 
+    if version < 2 {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute_batch(MIGRATION_2)?;
+        transaction.pragma_update(None, "user_version", 2)?;
+        transaction.commit()?;
+    }
+
     Ok(())
 }
 
@@ -174,6 +185,31 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 "#;
 
+/// User-created albums. Unlike a playlist, an album carries its own square
+/// cover and reads like a record: members are ordered by disc and track number
+/// when displayed, so only membership is stored here.
+const MIGRATION_2: &str = r#"
+CREATE TABLE IF NOT EXISTS albums (
+    id              TEXT PRIMARY KEY NOT NULL,
+    name            TEXT NOT NULL,
+    cover_file_name TEXT,
+    sort_index      INTEGER NOT NULL,
+    created_at      REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_albums_sort ON albums(sort_index);
+
+CREATE TABLE IF NOT EXISTS album_items (
+    album_id    TEXT NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+    track_id    TEXT NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    PRIMARY KEY (album_id, position),
+    UNIQUE (album_id, track_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_album_items_track ON album_items(track_id);
+"#;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,7 +222,14 @@ mod tests {
             CURRENT_SCHEMA_VERSION
         );
 
-        for table in ["tracks", "playlists", "playlist_items", "settings"] {
+        for table in [
+            "tracks",
+            "playlists",
+            "playlist_items",
+            "albums",
+            "album_items",
+            "settings",
+        ] {
             assert!(
                 store.table_exists(table).expect("table lookup"),
                 "missing table {table}"
@@ -216,7 +259,7 @@ mod tests {
             result,
             Err(StoreError::UnsupportedSchema {
                 found: 99,
-                supported: 1
+                supported: CURRENT_SCHEMA_VERSION
             })
         ));
     }

@@ -20,8 +20,9 @@ struct SidebarView: View {
             importButton
             List(selection: $selection) {
                 Section("sidebar.library") {
-                    ForEach([SidebarItem.songs]) { item in
+                    ForEach([SidebarItem.songs, .albums]) { item in
                         Label(item.title, systemImage: item.systemImage)
+                            .padding(.vertical, 4)
                             .tag(item)
                     }
                 }
@@ -29,6 +30,7 @@ struct SidebarView: View {
                 Section("sidebar.playlists") {
                     ForEach(library.playlists) { playlist in
                         Label(playlist.name, systemImage: "music.note.list")
+                            .padding(.vertical, 4)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,6 +69,7 @@ struct SidebarView: View {
                 Section {
                     ForEach([SidebarItem.settings, .about]) { item in
                         Label(item.title, systemImage: item.systemImage)
+                            .padding(.vertical, 4)
                             .tag(item)
                     }
                 }
@@ -134,10 +137,10 @@ struct SidebarView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
-        .padding(.horizontal, 10)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 6), fallback: .quaternary)
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
     }
 
     private var importButton: some View {

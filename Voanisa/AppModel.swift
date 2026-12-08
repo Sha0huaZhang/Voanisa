@@ -4,6 +4,7 @@ import Foundation
 final class AppModel: ObservableObject {
     @Published var selection: SidebarItem? = .songs
     @Published var repeatMode: RepeatMode = .off
+    @Published var isShuffleOn = false
 
     @Published var errorMessage: String?
     @Published var isShowingError = false
@@ -25,6 +26,15 @@ final class AppModel: ObservableObject {
     @Published var playlistDeleteSelection: Set<UUID> = []
     /// The row the user clicked most recently; Delete and the Edit menu act on it.
     @Published var selectedTrackID: UUID?
+
+    /// The album open inside the albums page; `nil` shows the album list.
+    @Published var openedAlbumID: UUID?
+    /// Shows the "New Album" song picker.
+    @Published var isCreatingAlbum = false
+    /// The album being renamed; `nil` hides the rename dialog.
+    @Published var albumRenameTarget: Album?
+    /// Shows the confirmation before an album is deleted.
+    @Published var albumDeleteTarget: Album?
 
     let player = PlaybackEngine()
     let imports = ImportController()
@@ -156,6 +166,17 @@ final class AppModel: ObservableObject {
             return
         }
 
+        // Shuffle only steers "next" and auto-advance: it picks another song in
+        // the visible list. "Previous" still walks the list, so the user can
+        // always step back to the song they just came from.
+        if isShuffleOn, offset > 0, list.count > 1 {
+            let others = list.filter { $0.id != currentID }
+            if let target = others.randomElement() {
+                play(target)
+                return
+            }
+        }
+
         guard let targetID = PlaybackNavigation.targetID(
             currentID: currentID,
             trackIDs: list.map(\.id),
@@ -174,6 +195,11 @@ final class AppModel: ObservableObject {
         case .one: repeatMode = .off
         }
         Diagnostics.log("循环模式 -> \(repeatMode.rawValue)")
+    }
+
+    func toggleShuffle() {
+        isShuffleOn.toggle()
+        Diagnostics.log("随机播放 -> \(isShuffleOn ? "开" : "关")")
     }
 
     private func advanceAfterFinish() {
@@ -310,6 +336,62 @@ final class AppModel: ObservableObject {
     func requestPlaylistDelete(_ playlist: Playlist?) {
         playlistDeleteSelection = playlist.map { [$0.id] } ?? []
         isPickingPlaylistToDelete = true
+    }
+
+    // MARK: - Albums
+
+    var openedAlbum: Album? {
+        guard let openedAlbumID else { return nil }
+        return library.album(id: openedAlbumID)
+    }
+
+    func openAlbum(_ album: Album) {
+        openedAlbumID = album.id
+        Diagnostics.log("进入专辑《\(album.name)》")
+    }
+
+    func requestNewAlbum() {
+        isCreatingAlbum = true
+    }
+
+    /// Creates an album from the picker: it is named, filled with the chosen
+    /// songs, and opened straight away.
+    func createAlbum(named name: String, trackIDs: [UUID]) {
+        guard let album = library.createAlbum(name: name, trackIDs: trackIDs) else {
+            return
+        }
+        openedAlbumID = album.id
+    }
+
+    func requestAlbumRename(_ album: Album) {
+        albumRenameTarget = album
+    }
+
+    func renameAlbum(_ album: Album, to name: String) {
+        library.renameAlbum(album, to: name)
+    }
+
+    func setAlbumCover(_ album: Album, jpeg: Data?) {
+        library.setAlbumCover(album, jpeg: jpeg)
+    }
+
+    func setAlbumTracks(_ album: Album, trackIDs: [UUID]) {
+        library.setAlbumTracks(trackIDs, for: album.id)
+    }
+
+    func remove(_ track: Track, from album: Album) {
+        library.remove(track, fromAlbum: album.id)
+    }
+
+    func requestAlbumDelete(_ album: Album) {
+        albumDeleteTarget = album
+    }
+
+    func deleteAlbum(_ album: Album) {
+        if openedAlbumID == album.id {
+            openedAlbumID = nil
+        }
+        library.deleteAlbum(album)
     }
 
     func add(_ track: Track, to playlist: Playlist) {

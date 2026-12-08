@@ -8,6 +8,7 @@
 /* Sidebar */
 "sidebar.library"   = "Library";
 "sidebar.songs"     = "Songs";
+"sidebar.albums"    = "Albums";
 "sidebar.playlists" = "Playlists";
 "sidebar.about"     = "About";
 "sidebar.settings"  = "Settings";
@@ -23,6 +24,32 @@
 "sidebar.deletePlaylist" = "Delete Playlist…";
 "sidebar.deletePlaylist.confirm.title" = "Delete this playlist?";
 "sidebar.deletePlaylist.confirm.message" = "“%@” will be deleted. The songs stay in the library.";
+
+/* Albums */
+"albums.title"         = "Albums";
+"albums.new"           = "New Album";
+"albums.rename"        = "Rename Album…";
+"albums.name"          = "Name";
+"albums.name.placeholder" = "Album name";
+"albums.duplicate"     = "An album with this name already exists";
+"albums.nameRequired"  = "Enter an album name";
+"albums.changeCover"   = "Change Cover…";
+"albums.chooseCover"   = "Choose Cover…";
+"albums.removeCover"   = "Remove Cover";
+"albums.cover.hint"    = "Drag an image onto the cover to use it. It is cropped to a square.";
+"albums.delete"        = "Delete Album";
+"albums.delete.confirm.title" = "Delete this album?";
+"albums.delete.confirm.message" = "“%@” will be deleted. The songs stay in the library.";
+"albums.empty.title"   = "No albums yet";
+"albums.empty.hint"    = "Create an album, name it, pick a cover, then add songs.";
+"albums.emptySongs.title" = "This album has no songs";
+"albums.emptySongs.hint"  = "Click “Add Songs” to choose what goes on the album.";
+"albums.addSongs"      = "Add Songs";
+"albums.removeSong"    = "Remove from Album";
+"albums.back"          = "Albums";
+"albums.pickSongs"     = "Choose Songs";
+"albums.missing"       = "Album not found";
+"albums.songCount"     = "%d songs";
 
 /* Search */
 "search.placeholder" = "Search songs";
@@ -45,6 +72,8 @@
 "player.playPause"  = "Play / Pause";
 "player.next"       = "Next";
 "player.repeat"     = "Repeat";
+"player.shuffle.on" = "Shuffle on";
+"player.shuffle.off" = "Shuffle off";
 
 /* Coming soon */
 "playlists.comingSoon.title" = "Playlists are coming soon";

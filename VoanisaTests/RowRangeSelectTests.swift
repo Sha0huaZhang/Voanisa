@@ -41,4 +41,17 @@ final class RowRangeSelectTests: XCTestCase {
         XCTAssertEqual(RowRangeSelect.span(3, 1), 1...3)
         XCTAssertEqual(RowRangeSelect.span(2, 2), 2...2)
     }
+
+    func testBetweenSelectsEveryItemInEitherDirection() {
+        let items = ["a", "b", "c", "d", "e"]
+        XCTAssertEqual(RowRangeSelect.between("b", "d", in: items), ["b", "c", "d"])
+        XCTAssertEqual(RowRangeSelect.between("d", "b", in: items), ["b", "c", "d"])
+        XCTAssertEqual(RowRangeSelect.between("c", "c", in: items), ["c"])
+    }
+
+    func testBetweenReturnsNilWhenAnEndpointIsMissing() {
+        let items = ["a", "b", "c"]
+        XCTAssertNil(RowRangeSelect.between("a", "z", in: items))
+        XCTAssertNil(RowRangeSelect.between("z", "a", in: items))
+    }
 }

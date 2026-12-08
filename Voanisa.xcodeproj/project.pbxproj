@@ -22,6 +22,7 @@
 		2F346090BC606BA297B5AD3C /* VoanisaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5211DD268E351DCEAC734CD5 /* VoanisaApp.swift */; };
 		31711F51B574A490E0F29AEF /* ExtendedFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AFD86D1750598A6E1B4870 /* ExtendedFormatTests.swift */; };
 		33E3A97E7334583BA2FF99BB /* RustArtworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46FF4D3C3BC36B2456D7CBBD /* RustArtworkTests.swift */; };
+		34825148A58E294E9CD732B0 /* AlbumDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EBDC4006CA14E429A2C67E2 /* AlbumDetailView.swift */; };
 		35A4D5D9D316B32375E31A52 /* FFmpegSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1846038C3D6159A7CADC5E7F /* FFmpegSupportTests.swift */; };
 		362F92813E9277E36C76DE79 /* PlayerControlBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE37896B19738772798DF38F /* PlayerControlBar.swift */; };
 		39F9C8E0B4B89C0892BBBB4B /* StreamClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A3F65E4B3F8AC28338822B /* StreamClockTests.swift */; };
@@ -55,6 +56,8 @@
 		9AB7F51575D32E478DA53823 /* ImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F94669C61DCDA67D3B501A /* ImportSheet.swift */; };
 		9DFC50F1F1E94FB38F4964ED /* MetadataEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD517CDEE85E8AAA65252CE /* MetadataEditorSheet.swift */; };
 		A235AB71F7EB16567095709B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BFC25A144A6FBA65D7C3FDD /* AppModel.swift */; };
+		A2D4DBA8B124E3BCBEFC4836 /* GlassStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B38E4E3A331C21FA834ADC2 /* GlassStyle.swift */; };
+		A996920A9FE66A00EABB1DFA /* AlbumListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB38BF1FEFBFD9CC7AC1D1C0 /* AlbumListView.swift */; };
 		AD2216D931B95FFA608C67EB /* NativeDecodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ACDB237E139509FA45198A1 /* NativeDecodeTests.swift */; };
 		B4119FFAF43E184A375FE671 /* LibraryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86991DAB39661E74351BA35 /* LibraryController.swift */; };
 		B55BB634DB665201C7CB499C /* AudioMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5243083786B57A543F799144 /* AudioMetadata.swift */; };
@@ -69,11 +72,14 @@
 		D8934912C620DC4049A8EF16 /* EmptyAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 881269966A061365238255ED /* EmptyAudioTests.swift */; };
 		DF7166D0D0DD4E7713254DF8 /* LibraryLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39A9C72705F2B739CDC513CB /* LibraryLocation.swift */; };
 		E12ABC8F44A5B368DEF42E13 /* RustStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77176AF1BAE01F0C61F10F04 /* RustStoreTests.swift */; };
+		E7260888AA4BF54D2D037716 /* AlbumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4003E604846E6D16234BCE0 /* AlbumTests.swift */; };
 		E886B0631CEB759D89108AAB /* SongSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D115335B2AFC30E54AA8072 /* SongSearchTests.swift */; };
+		EBAD7F1A2613C03EB0585C68 /* AlbumEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5259FF389B3DB47313627A1C /* AlbumEditorSheet.swift */; };
 		ED8D4D13E78EC3A1072A9949 /* FFmpegSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FAB1CD61A4F6FE2333010A4 /* FFmpegSupport.swift */; };
 		F1F8C9F3B90E585760425C7C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B3C0C450A883CEDC15B816 /* SettingsView.swift */; };
 		F7B1D96304039ECA39B3779B /* SidebarItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1084173A90E1515DE94BE17A /* SidebarItem.swift */; };
 		F8A97171CA7AEF18E639D120 /* PlaybackScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A650696675351345DFFE56E /* PlaybackScope.swift */; };
+		F8F31A972937F73063C150C4 /* Album.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94F6771BF0A6A3FD11A93EA9 /* Album.swift */; };
 		F9C9F69EC190D4A65F1AB832 /* LibraryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A70B1B29774AFCD9F1B405 /* LibraryStoreTests.swift */; };
 		FA3A1BD08CB442BD70BEB990 /* RustBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94D53DE54028716072D24A5 /* RustBridge.swift */; };
 		FE3657F0CF518113ABF77A40 /* CoverRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0708AC330AC503799CA8E67D /* CoverRenderer.swift */; };
@@ -117,6 +123,7 @@
 		4D4CC0E75A8D823D1D352489 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		5211DD268E351DCEAC734CD5 /* VoanisaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoanisaApp.swift; sourceTree = "<group>"; };
 		5243083786B57A543F799144 /* AudioMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMetadata.swift; sourceTree = "<group>"; };
+		5259FF389B3DB47313627A1C /* AlbumEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumEditorSheet.swift; sourceTree = "<group>"; };
 		57FF1FE269E2475CBFDF1AD1 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
 		59A70B1B29774AFCD9F1B405 /* LibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStoreTests.swift; sourceTree = "<group>"; };
 		5AAD62D67EE8C5C73F2A709D /* AudioMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMetadataTests.swift; sourceTree = "<group>"; };
@@ -130,14 +137,18 @@
 		8776C7F2905E2468123F03B8 /* RustCoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustCoverTests.swift; sourceTree = "<group>"; };
 		881269966A061365238255ED /* EmptyAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyAudioTests.swift; sourceTree = "<group>"; };
 		8867802AF5F8F4AF6ED77AEB /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		8B38E4E3A331C21FA834ADC2 /* GlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStyle.swift; sourceTree = "<group>"; };
 		8F1C9EBD04E91C89BC1751CA /* Voanisa.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Voanisa.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F36281ED4E39C94A01A547F /* VersionCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionCheck.swift; sourceTree = "<group>"; };
 		924F8E972CC81A146559280E /* SongListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongListView.swift; sourceTree = "<group>"; };
 		94AB02D996D7332B60F92031 /* TrackMetadataEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMetadataEdit.swift; sourceTree = "<group>"; };
+		94F6771BF0A6A3FD11A93EA9 /* Album.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Album.swift; sourceTree = "<group>"; };
 		98D723A53399756AA9BA6D66 /* DefaultArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultArtwork.swift; sourceTree = "<group>"; };
 		9A342DD02A493CFEF54AEF42 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
 		9BDAEF8412E70FBF89679BA1 /* MediaKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaKeys.swift; sourceTree = "<group>"; };
 		9C11ABFD77E168F730642E8D /* RustTagWriteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustTagWriteTests.swift; sourceTree = "<group>"; };
+		9EBDC4006CA14E429A2C67E2 /* AlbumDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetailView.swift; sourceTree = "<group>"; };
+		A4003E604846E6D16234BCE0 /* AlbumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumTests.swift; sourceTree = "<group>"; };
 		A85883D1DD1E9B9FE24B4537 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		A9F94669C61DCDA67D3B501A /* ImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSheet.swift; sourceTree = "<group>"; };
 		ACF6A0D8A6BC6D1249699E8B /* ImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportService.swift; sourceTree = "<group>"; };
@@ -163,6 +174,7 @@
 		F00A7055D3EE590729A43D46 /* RowRangeSelectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowRangeSelectTests.swift; sourceTree = "<group>"; };
 		F4CCEAF9274FB5109B27A03C /* VoanisaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VoanisaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F5AF29893469F9B99C0D70AA /* RowRangeSelect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowRangeSelect.swift; sourceTree = "<group>"; };
+		FB38BF1FEFBFD9CC7AC1D1C0 /* AlbumListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumListView.swift; sourceTree = "<group>"; };
 		FC88943A2A6285354A683454 /* FixtureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -188,12 +200,16 @@
 			isa = PBXGroup;
 			children = (
 				8867802AF5F8F4AF6ED77AEB /* AboutView.swift */,
+				9EBDC4006CA14E429A2C67E2 /* AlbumDetailView.swift */,
+				5259FF389B3DB47313627A1C /* AlbumEditorSheet.swift */,
+				FB38BF1FEFBFD9CC7AC1D1C0 /* AlbumListView.swift */,
 				DBAB9270999A8AB99CDF2C6B /* ContentView.swift */,
 				B3EB06F4765723FE5AC7B292 /* CoverChangeSheet.swift */,
 				159EDDA2E3E7B55020236095 /* CoverCropSheet.swift */,
 				4C6B88D8897289DABAB608DB /* CoverDropTarget.swift */,
 				6C8CC67ECD8EB92952702426 /* CoverPicker.swift */,
 				98D723A53399756AA9BA6D66 /* DefaultArtwork.swift */,
+				8B38E4E3A331C21FA834ADC2 /* GlassStyle.swift */,
 				A9F94669C61DCDA67D3B501A /* ImportSheet.swift */,
 				3AD517CDEE85E8AAA65252CE /* MetadataEditorSheet.swift */,
 				DE37896B19738772798DF38F /* PlayerControlBar.swift */,
@@ -230,6 +246,7 @@
 		6008CF78F76D088EF2F5655B /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				94F6771BF0A6A3FD11A93EA9 /* Album.swift */,
 				D78A5103C669CC124AA58FD8 /* AppLanguage.swift */,
 				226B68C0D82FF28091B2EDB6 /* LibraryLimits.swift */,
 				1A650696675351345DFFE56E /* PlaybackScope.swift */,
@@ -264,6 +281,7 @@
 		DB0826AC58D238EA56728CD4 /* VoanisaTests */ = {
 			isa = PBXGroup;
 			children = (
+				A4003E604846E6D16234BCE0 /* AlbumTests.swift */,
 				3C361EF7E2B425DCB9C8EAE3 /* ArtworkTests.swift */,
 				6A0C2CB7DF57793D5D8449B6 /* AudioContainerTests.swift */,
 				5AAD62D67EE8C5C73F2A709D /* AudioMetadataTests.swift */,
@@ -365,7 +383,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					32996F53ED725AC78ACFCB70 = {
 						ProvisioningStyle = Automatic;
@@ -435,6 +453,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E7260888AA4BF54D2D037716 /* AlbumTests.swift in Sources */,
 				BA223FA89D5660552FB0F3DB /* ArtworkTests.swift in Sources */,
 				27E96F9C5CCAC9549559893B /* AudioContainerTests.swift in Sources */,
 				96B8E02808149239AD202C2E /* AudioMetadataTests.swift in Sources */,
@@ -468,6 +487,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				12D39F9440F68B8067E99126 /* AboutView.swift in Sources */,
+				F8F31A972937F73063C150C4 /* Album.swift in Sources */,
+				34825148A58E294E9CD732B0 /* AlbumDetailView.swift in Sources */,
+				EBAD7F1A2613C03EB0585C68 /* AlbumEditorSheet.swift in Sources */,
+				A996920A9FE66A00EABB1DFA /* AlbumListView.swift in Sources */,
 				241DED57074D7855241D9508 /* AppLanguage.swift in Sources */,
 				A235AB71F7EB16567095709B /* AppModel.swift in Sources */,
 				B55BB634DB665201C7CB499C /* AudioMetadata.swift in Sources */,
@@ -481,6 +504,7 @@
 				17DE47AF21CC64FC6313D481 /* DefaultArtwork.swift in Sources */,
 				767AD8A7938CEA4DBB3AA2A5 /* Diagnostics.swift in Sources */,
 				ED8D4D13E78EC3A1072A9949 /* FFmpegSupport.swift in Sources */,
+				A2D4DBA8B124E3BCBEFC4836 /* GlassStyle.swift in Sources */,
 				4C855FE2A16CC8FA05A33987 /* ImportController.swift in Sources */,
 				B7DC2FAC653DD038BBAE5EDE /* ImportService.swift in Sources */,
 				9AB7F51575D32E478DA53823 /* ImportSheet.swift in Sources */,
@@ -564,7 +588,7 @@
 					"$(inherited)",
 					"$(SRCROOT)/Rust/build",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lvoanisa_ffi",
@@ -688,7 +712,7 @@
 					"$(inherited)",
 					"$(SRCROOT)/Rust/build",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lvoanisa_ffi",

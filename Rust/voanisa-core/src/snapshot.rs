@@ -15,6 +15,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::album::AlbumRecord;
 use crate::library::{NewTrack, TrackRecord};
 use crate::playlist::PlaylistRecord;
 use crate::store::{Store, StoreError};
@@ -30,6 +31,10 @@ pub struct Snapshot {
     pub tracks: Vec<SnapshotTrack>,
     #[serde(default)]
     pub playlists: Vec<SnapshotPlaylist>,
+    /// Albums arrived after the first snapshot format, so an older file simply
+    /// has none.
+    #[serde(default)]
+    pub albums: Vec<SnapshotAlbum>,
 }
 
 impl Default for Snapshot {
@@ -38,6 +43,7 @@ impl Default for Snapshot {
             version: default_version(),
             tracks: Vec::new(),
             playlists: Vec::new(),
+            albums: Vec::new(),
         }
     }
 }
@@ -91,11 +97,23 @@ pub struct SnapshotPlaylist {
     pub track_ids: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotAlbum {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub cover_file_name: Option<String>,
+    #[serde(default, rename = "trackIDs")]
+    pub track_ids: Vec<String>,
+}
+
 /// How much a snapshot operation touched, mostly for logging.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SnapshotCounts {
     pub tracks: usize,
     pub playlists: usize,
+    pub albums: usize,
 }
 
 /// Reads a snapshot without touching any database.
@@ -110,11 +128,13 @@ pub fn snapshot_from_store(db_path: &Path) -> Result<Snapshot, String> {
     let store = Store::open(db_path).map_err(store_error)?;
     let tracks = store.list_tracks().map_err(store_error)?;
     let playlists = store.list_playlists().map_err(store_error)?;
+    let albums = store.list_albums().map_err(store_error)?;
 
     Ok(Snapshot {
         version: default_version(),
         tracks: tracks.iter().map(snapshot_track).collect(),
         playlists: playlists.iter().map(snapshot_playlist).collect(),
+        albums: albums.iter().map(snapshot_album).collect(),
     })
 }
 
@@ -129,6 +149,7 @@ pub fn write_snapshot(db_path: &Path, out: &Path) -> Result<SnapshotCounts, Stri
     Ok(SnapshotCounts {
         tracks: snapshot.tracks.len(),
         playlists: snapshot.playlists.len(),
+        albums: snapshot.albums.len(),
     })
 }
 
@@ -186,9 +207,44 @@ pub fn import_snapshot(json_path: &Path, db_path: &Path) -> Result<SnapshotCount
         created += 1;
     }
 
+    let existing_albums: HashSet<String> = store
+        .list_albums()
+        .map_err(store_error)?
+        .into_iter()
+        .map(|record| record.id)
+        .collect();
+
+    let mut created_albums = 0;
+    for album in &snapshot.albums {
+        if existing_albums.contains(&album.id) {
+            continue;
+        }
+        store
+            .create_album(&album.id, &album.name)
+            .map_err(store_error)?;
+        if let Some(cover) = album.cover_file_name.as_deref() {
+            store
+                .set_album_cover(&album.id, Some(cover))
+                .map_err(store_error)?;
+        }
+        let members: Vec<String> = album
+            .track_ids
+            .iter()
+            .filter(|id| known.contains(*id))
+            .cloned()
+            .collect();
+        if !members.is_empty() {
+            store
+                .set_album_tracks(&album.id, &members)
+                .map_err(store_error)?;
+        }
+        created_albums += 1;
+    }
+
     Ok(SnapshotCounts {
         tracks: pending.len(),
         playlists: created,
+        albums: created_albums,
     })
 }
 
@@ -231,6 +287,15 @@ impl SnapshotTrack {
             music_persistent_id: self.music_persistent_id.clone(),
             date_added: self.date_added + APPLE_REFERENCE_OFFSET,
         }
+    }
+}
+
+fn snapshot_album(record: &AlbumRecord) -> SnapshotAlbum {
+    SnapshotAlbum {
+        id: record.id.clone(),
+        name: record.name.clone(),
+        cover_file_name: record.cover_file_name.clone(),
+        track_ids: record.track_ids.clone(),
     }
 }
 
@@ -288,7 +353,14 @@ mod tests {
         }
 
         let counts = write_snapshot(&db, &json).unwrap();
-        assert_eq!(counts, SnapshotCounts { tracks: 1, playlists: 1 });
+        assert_eq!(
+            counts,
+            SnapshotCounts {
+                tracks: 1,
+                playlists: 1,
+                albums: 0
+            }
+        );
 
         let text = std::fs::read_to_string(&json).unwrap();
         assert!(text.contains("\"fileName\": \"First.mp3\""), "{text}");
@@ -325,7 +397,14 @@ mod tests {
         .unwrap();
 
         let counts = import_snapshot(&json, &db).unwrap();
-        assert_eq!(counts, SnapshotCounts { tracks: 2, playlists: 1 });
+        assert_eq!(
+            counts,
+            SnapshotCounts {
+                tracks: 2,
+                playlists: 1,
+                albums: 0
+            }
+        );
 
         let store = Store::open(&db).unwrap();
         let tracks = store.list_tracks().unwrap();
@@ -338,7 +417,56 @@ mod tests {
 
         // Importing twice must not duplicate anything.
         let again = import_snapshot(&json, &db).unwrap();
-        assert_eq!(again, SnapshotCounts { tracks: 0, playlists: 0 });
+        assert_eq!(
+            again,
+            SnapshotCounts {
+                tracks: 0,
+                playlists: 0,
+                albums: 0
+            }
+        );
+
+        std::fs::remove_dir_all(&directory).ok();
+    }
+
+    #[test]
+    fn albums_survive_a_snapshot_round_trip() {
+        let directory = temp_dir("albums");
+        let db = directory.join("library.sqlite");
+        let json = directory.join("library.json");
+
+        {
+            let store = Store::open(&db).unwrap();
+            store.insert_track(&sample_track("t1", "One")).unwrap();
+            store.insert_track(&sample_track("t2", "Two")).unwrap();
+            store.create_album("al1", "Autumn").unwrap();
+            store.set_album_cover("al1", Some("al1.jpg")).unwrap();
+            store
+                .set_album_tracks("al1", &["t2".to_string(), "t1".to_string()])
+                .unwrap();
+        }
+
+        let counts = write_snapshot(&db, &json).unwrap();
+        assert_eq!(counts.albums, 1);
+
+        let text = std::fs::read_to_string(&json).unwrap();
+        assert!(text.contains("\"coverFileName\": \"al1.jpg\""), "{text}");
+
+        let restored = directory.join("restored.sqlite");
+        let imported = import_snapshot(&json, &restored).unwrap();
+        assert_eq!(imported.albums, 1);
+
+        let store = Store::open(&restored).unwrap();
+        let albums = store.list_albums().unwrap();
+        assert_eq!(albums.len(), 1);
+        assert_eq!(albums[0].name, "Autumn");
+        assert_eq!(albums[0].cover_file_name.as_deref(), Some("al1.jpg"));
+        assert_eq!(albums[0].track_ids, vec!["t2".to_string(), "t1".to_string()]);
+
+        // Importing twice must not duplicate the album.
+        let again = import_snapshot(&json, &restored).unwrap();
+        assert_eq!(again.albums, 0);
+        assert_eq!(Store::open(&restored).unwrap().list_albums().unwrap().len(), 1);
 
         std::fs::remove_dir_all(&directory).ok();
     }

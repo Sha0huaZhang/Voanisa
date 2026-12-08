@@ -28,4 +28,17 @@ enum RowRangeSelect {
     static func span(_ first: Int, _ second: Int) -> ClosedRange<Int> {
         first <= second ? first...second : second...first
     }
+
+    /// The items lying between two known items, inclusive, in either order.
+    ///
+    /// This backs Apple Music-style Shift-click range selection: click one row,
+    /// Shift-click another, and every row in between becomes selected. Returns
+    /// `nil` when either endpoint is not in `items` (for example, filtered out).
+    static func between<T: Equatable>(_ first: T, _ second: T, in items: [T]) -> [T]? {
+        guard let start = items.firstIndex(of: first),
+              let end = items.firstIndex(of: second) else {
+            return nil
+        }
+        return Array(items[min(start, end)...max(start, end)])
+    }
 }

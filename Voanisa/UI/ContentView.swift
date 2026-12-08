@@ -37,7 +37,7 @@ struct ContentView: View {
                 onPlaylistFrames: { playlistFrames = $0 },
                 highlightedPlaylist: draggedOverPlaylist
             )
-            .navigationSplitViewColumnWidth(min: 170, ideal: 195, max: 240)
+            .navigationSplitViewColumnWidth(min: 150, ideal: 180, max: 220)
         } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -97,6 +97,64 @@ struct ContentView: View {
             Button("common.gotIt") {}
         } message: {
             Text(model.errorMessage ?? "")
+        }
+        .sheet(item: $model.albumRenameTarget) { album in
+            AlbumEditorSheet(
+                initialName: album.name,
+                onSave: { name in
+                    model.renameAlbum(album, to: name)
+                    model.albumRenameTarget = nil
+                },
+                onCancel: { model.albumRenameTarget = nil }
+            )
+        }
+        .sheet(isPresented: $model.isCreatingAlbum) {
+            SelectionSheet(
+                title: "albums.new",
+                rows: songPickerRows,
+                namePlaceholder: "albums.name.placeholder",
+                nameLabel: "albums.name",
+                duplicateMessage: "albums.duplicate",
+                requiredMessage: "albums.nameRequired",
+                nameLimit: LibraryLimits.albumName,
+                nameExists: { name in
+                    model.library.albums.contains {
+                        $0.name.caseInsensitiveCompare(name) == .orderedSame
+                    }
+                },
+                requiresSelection: false,
+                confirmTitle: "common.create",
+                confirmTint: .blue,
+                countFormat: String(localized: "picker.selectedSongs"),
+                onConfirm: { name, trackIDs in
+                    model.isCreatingAlbum = false
+                    model.createAlbum(named: name, trackIDs: trackIDs)
+                },
+                onCancel: { model.isCreatingAlbum = false }
+            )
+        }
+        .confirmationDialog(
+            "albums.delete.confirm.title",
+            isPresented: Binding(
+                get: { model.albumDeleteTarget != nil },
+                set: { if !$0 { model.albumDeleteTarget = nil } }
+            ),
+            presenting: model.albumDeleteTarget
+        ) { album in
+            Button("albums.delete", role: .destructive) {
+                model.deleteAlbum(album)
+                model.albumDeleteTarget = nil
+            }
+            Button("common.cancel", role: .cancel) {
+                model.albumDeleteTarget = nil
+            }
+        } message: { album in
+            Text(
+                String(
+                    format: String(localized: "albums.delete.confirm.message"),
+                    album.name
+                )
+            )
         }
         .sheet(isPresented: $model.isShowingWMASetup) {
             WMASetupSheet { model.isShowingWMASetup = false }
@@ -184,6 +242,13 @@ struct ContentView: View {
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
+        .onChange(of: model.selection) { _, newValue in
+            // Choosing "Albums" in the sidebar means the list, not the album
+            // that happened to be open last time.
+            if newValue == .albums {
+                model.openedAlbumID = nil
+            }
+        }
     }
 
     private var songPickerRows: [SelectionRow] {
@@ -228,7 +293,7 @@ struct ContentView: View {
     private var isShowingSongs: Bool {
         switch model.selection ?? .songs {
         case .songs: return true
-        case .playlist, .about, .settings: return false
+        case .albums, .playlist, .about, .settings: return false
         }
     }
 
@@ -306,6 +371,18 @@ struct ContentView: View {
             EmptyView()
         case .about:
             AboutView()
+        case .albums:
+            if let album = model.openedAlbum {
+                AlbumDetailView(model: model, album: album)
+            } else {
+                AlbumListView(
+                    library: model.library,
+                    onOpen: model.openAlbum,
+                    onRename: model.requestAlbumRename,
+                    onDelete: model.requestAlbumDelete,
+                    onCreate: model.requestNewAlbum
+                )
+            }
         case .settings:
             SettingsView(library: model.library)
         case .playlist(let id):

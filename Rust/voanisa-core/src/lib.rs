@@ -1,3 +1,4 @@
+pub mod album;
 pub mod cover;
 pub mod decode;
 pub mod hash;
@@ -8,6 +9,7 @@ pub mod snapshot;
 pub mod store;
 pub mod tags;
 
+pub use album::AlbumRecord;
 pub use cover::{write_square_cover, CoverResult};
 pub use decode::{inspect, AudioDecoder, DecoderInfo};
 pub use hash::{hash_bytes, hash_file};

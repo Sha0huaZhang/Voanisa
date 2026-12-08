@@ -20,6 +20,9 @@ struct PlaylistDetailView: View {
     @State private var rowFrames = RowFrames()
     @State private var dropTargetPlaylist: UUID?
     @State private var scroller = ListAutoScroller()
+    /// The row under the pointer, tracked once for the whole list so only one
+    /// hover band can be lit.
+    @State private var hoveredID: UUID?
 
     var playlistHitTest: (CGPoint) -> UUID? = { _ in nil }
     var onDropOnPlaylist: (Track, UUID) -> Void = { _, _ in }
@@ -65,9 +68,13 @@ struct PlaylistDetailView: View {
     }
 
     private func content(for playlist: Playlist) -> some View {
+        playlistBody(for: playlist)
+    }
+
+    private func playlistBody(for playlist: Playlist) -> some View {
         VStack(spacing: 0) {
             header(playlist)
-            Divider()
+            RowDivider()
 
             if tracks.isEmpty {
                 emptyState
@@ -80,7 +87,9 @@ struct PlaylistDetailView: View {
                                     song: track,
                                     isPlaying: track.id == player.currentTrackID && player.isPlaying,
                                     isDragging: draggingID == track.id,
+                                    isHovered: hoveredID == track.id,
                                     isReorderEnabled: true,
+                                    showsSeparator: true,
                                     onSelect: { model.selectedTrackID = track.id },
                                     onPlay: { model.play(track) },
                                     onEdit: { model.requestMetadataEdit(track) },
@@ -92,6 +101,13 @@ struct PlaylistDetailView: View {
                                     onTogglePlaylist: { model.toggle(track, in: $0) },
                                     onRemoveFromPlaylist: {
                                         model.remove(track, from: playlist)
+                                    },
+                                    onHoverChanged: { hovering in
+                                        if hovering {
+                                            hoveredID = track.id
+                                        } else if hoveredID == track.id {
+                                            hoveredID = nil
+                                        }
                                     },
                                     onDragChanged: { pointer, start, artwork in
                                         if draggingID != track.id {
@@ -143,9 +159,9 @@ struct PlaylistDetailView: View {
                                         )
                                     }
                                 )
-                                .listRowInsets(
-                                    EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
-                                )
+                                // Horizontal padding lives inside SongRowView so the
+                                // hover band and the separator span the whole row.
+                                .listRowInsets(EdgeInsets())
                                 .listRowSeparator(.hidden)
                                 .background(ScrollViewFinder { scrollView in
                                     scroller.attach(scrollView)
@@ -153,6 +169,7 @@ struct PlaylistDetailView: View {
                             }
                         }
                         .listStyle(.plain)
+                        .glassPageList()
                         .onPreferenceChange(RowFrameKey.self) { rowFrames.values = $0 }
                         .onDeleteCommand { model.deleteSelectedTrack() }
                     }
@@ -230,8 +247,12 @@ struct PlaylistDetailView: View {
 
             Spacer()
 
-            transportControls
-                .disabled(tracks.isEmpty)
+            // macOS 26+ floats the transport buttons on a glass capsule, as
+            // Elysia's player bar does; older systems keep them plain.
+            GlassControlCluster {
+                transportControls
+            }
+            .disabled(tracks.isEmpty)
 
             Button {
                 isPickingSongs = true
