@@ -15,6 +15,9 @@ struct SongListView: View {
     @State private var rowFrames = RowFrames()
     /// Drives the automatic scrolling while a row is dragged near an edge.
     @State private var scroller = ListAutoScroller()
+    /// The pointer's last global position during a drag. A class, so updating it
+    /// on every mouse move does not re-evaluate the list.
+    @State private var dragPointer = DragPointer()
     /// Sidebar playlist currently under the pointer.
     @State private var dropTargetPlaylist: UUID?
     /// The row the pointer is over. Tracked once for the whole list: with a flag
@@ -117,17 +120,20 @@ struct SongListView: View {
                                             pointerStartY: start.y,
                                             rowMinY: rowFrames.values[song.id]?.minY ?? start.y
                                         )
+                                        // If the row scrolls out of view the
+                                        // gesture stops reporting; this closes
+                                        // the drag on the real mouse-up.
+                                        scroller.beginDrag {
+                                            finishDragAtLastPointer(of: song)
+                                        }
                                     }
+                                    dragPointer.value = pointer
                                     // The floating row lives outside this view's
                                     // state: writing the pointer here would
                                     // re-evaluate the whole list on every mouse
                                     // move, which froze the app on large lists.
                                     onDragPreview(
-                                        SongDragPreview(
-                                            songID: song.id,
-                                            artwork: artwork,
-                                            pointer: pointer
-                                        )
+                                        dragPreview(for: song, artwork: artwork, pointer: pointer)
                                     )
 
                                     let target = playlistHitTest(pointer)
@@ -147,7 +153,7 @@ struct SongListView: View {
                                     }
                                 },
                                 onDragEnded: { pointer, start in
-                                    scroller.stop()
+                                    scroller.endDrag()
 
                                     // Dropped on a sidebar playlist: add it there
                                     // instead of reordering the visible list.
@@ -208,6 +214,49 @@ struct SongListView: View {
         .padding(.vertical, 8)
     }
 
+    /// Builds the floating-row description, including the blue drop line under
+    /// the gap the row would land in.
+    private func dragPreview(
+        for song: Track,
+        artwork: NSImage?,
+        pointer: CGPoint
+    ) -> SongDragPreview {
+        let centreY = pointer.y - (dragGrabOffsetY ?? 0)
+        let rows = visibleRows()
+        let target = SongReorder.dropTarget(draggedCentreY: centreY, rows: rows)
+
+        let lineFrame = rows.first?.frame ?? rowFrames.values[song.id]
+        return SongDragPreview(
+            songID: song.id,
+            artwork: artwork,
+            pointer: pointer,
+            dropLineY: target?.lineY,
+            dropLineX: lineFrame?.minX ?? 0,
+            dropLineWidth: lineFrame?.width ?? 0
+        )
+    }
+
+    /// The rows with a known on-screen frame, in list order.
+    private func visibleRows() -> [(index: Int, frame: CGRect)] {
+        songs.enumerated().compactMap { index, track in
+            guard let frame = rowFrames.values[track.id] else { return nil }
+            return (index, frame)
+        }
+    }
+
+    /// Closes a drag when the gesture itself never reported an end, using the
+    /// last pointer position it saw.
+    private func finishDragAtLastPointer(of song: Track) {
+        guard draggingID == song.id else { return }
+        let pointer = dragPointer.value
+        if let playlistID = playlistHitTest(pointer) {
+            onDropOnPlaylist(song, playlistID)
+            clearDragState()
+            return
+        }
+        finishDrag(of: song, pointer: pointer)
+    }
+
     private func clearDragState() {
         draggingID = nil
         dragGrabOffsetY = nil
@@ -222,11 +271,7 @@ struct SongListView: View {
         defer { clearDragState() }
 
         let centreY = pointer.y - (dragGrabOffsetY ?? 0)
-        let visible = songs.enumerated().compactMap { index, track -> (index: Int, centreY: CGFloat)? in
-            guard let frame = rowFrames.values[track.id] else { return nil }
-            return (index, frame.midY)
-        }
-        guard let slot = SongReorder.slot(draggedCentreY: centreY, visibleRows: visible) else {
+        guard let slot = SongReorder.slot(draggedCentreY: centreY, rows: visibleRows()) else {
             return
         }
         let reordered = SongReorder.moving(song.id, toSlot: slot, in: songs)
@@ -334,9 +379,58 @@ final class ListAutoScroller {
         var origin = clip.bounds.origin
         origin.y = min(max(0, origin.y + speed / 60), maxOrigin)
 
-        guard origin.y != clip.bounds.origin.y else { return }
+        // Already at the end: stop ticking instead of spinning on nothing.
+        guard origin.y != clip.bounds.origin.y else {
+            stop()
+            return
+        }
         clip.scroll(to: origin)
         scrollView.reflectScrolledClipView(clip)
+    }
+
+    // MARK: Drag lifetime
+    //
+    // The row that owns the `DragGesture` is removed by the lazy list once it
+    // scrolls out of view, so neither `onChanged` nor `onEnded` fires any more —
+    // the timer kept scrolling forever and the floating card never went away.
+    // A local mouse-up monitor always sees the release, so the drag can be
+    // closed even after the row is gone.
+
+    private var mouseUpMonitor: Any?
+    private var onForceStop: (() -> Void)?
+
+    /// Called once when a drag starts. `onForceStop` closes the drag if the
+    /// gesture never reports its own end.
+    func beginDrag(onForceStop: @escaping () -> Void) {
+        self.onForceStop = onForceStop
+        installMouseUpMonitor()
+    }
+
+    /// Called on the normal end path, so the monitor does not fire a second time.
+    func endDrag() {
+        onForceStop = nil
+        removeMouseUpMonitor()
+        stop()
+    }
+
+    private func installMouseUpMonitor() {
+        guard mouseUpMonitor == nil else { return }
+        mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+            guard let self, self.onForceStop != nil else { return event }
+            let handler = self.onForceStop
+            self.onForceStop = nil
+            self.removeMouseUpMonitor()
+            self.stop()
+            handler?()
+            return event
+        }
+    }
+
+    private func removeMouseUpMonitor() {
+        if let monitor = mouseUpMonitor {
+            NSEvent.removeMonitor(monitor)
+            mouseUpMonitor = nil
+        }
     }
 }
 
@@ -617,18 +711,32 @@ enum SongReorder {
     /// of view. Comparing the card's centre with the visible row centres instead
     /// gives the gap under the pointer no matter how far the list scrolled.
     ///
-    /// `rows` are the visible songs as `(index, centreY)`, ascending by index.
+    /// `rows` are the visible songs as `(index, frame)`, ascending by index.
+    /// Returns the slot and the y of the divider to highlight there, so the
+    /// caller can both drop correctly and show where the row will land.
+    static func dropTarget(
+        draggedCentreY: CGFloat,
+        rows: [(index: Int, frame: CGRect)]
+    ) -> (slot: Int, lineY: CGFloat)? {
+        guard let first = rows.first, let last = rows.last else { return nil }
+        if draggedCentreY <= first.frame.midY {
+            return (first.index, first.frame.minY)
+        }
+        if draggedCentreY >= last.frame.midY {
+            return (last.index + 1, last.frame.maxY)
+        }
+        if let next = rows.first(where: { $0.frame.midY > draggedCentreY }) {
+            return (next.index, next.frame.minY)
+        }
+        return (last.index + 1, last.frame.maxY)
+    }
+
+    /// Slot only, for callers that do not draw the drop indicator.
     static func slot(
         draggedCentreY: CGFloat,
-        visibleRows rows: [(index: Int, centreY: CGFloat)]
+        rows: [(index: Int, frame: CGRect)]
     ) -> Int? {
-        guard let first = rows.first, let last = rows.last else { return nil }
-        if draggedCentreY <= first.centreY { return first.index }
-        if draggedCentreY >= last.centreY { return last.index + 1 }
-        if let next = rows.first(where: { $0.centreY > draggedCentreY }) {
-            return next.index
-        }
-        return last.index + 1
+        dropTarget(draggedCentreY: draggedCentreY, rows: rows)?.slot
     }
 
     static func grabOffset(pointerStartY: CGFloat, rowMinY: CGFloat) -> CGFloat {
@@ -641,12 +749,23 @@ enum SongReorder {
 }
 
 
+/// The pointer's last global position during a drag, kept in a class so a mouse
+/// move does not re-evaluate the list.
+final class DragPointer {
+    var value: CGPoint = .zero
+}
+
 /// What the floating row looks like while it is being dragged. Drawn by
 /// `ContentView` so it can travel over the sidebar too.
 struct SongDragPreview {
     let songID: UUID
     let artwork: NSImage?
     let pointer: CGPoint
+    /// Where the dragged row will land: the divider to highlight, in global
+    /// coordinates, or `nil` when there is nothing to show.
+    var dropLineY: CGFloat?
+    var dropLineX: CGFloat = 0
+    var dropLineWidth: CGFloat = 0
 }
 
 /// Owns the floating drag row.
@@ -675,6 +794,16 @@ struct SongDragPreviewOverlay: View {
             GeometryReader { proxy in
                 let root = proxy.frame(in: .global)
                 let overPlaylist = playlistHitTest(preview.pointer) != nil
+
+                if let lineY = preview.dropLineY, !overPlaylist {
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: preview.dropLineWidth, height: 3)
+                        .position(
+                            x: preview.dropLineX - root.minX + preview.dropLineWidth / 2,
+                            y: lineY - root.minY
+                        )
+                }
 
                 SongDragCard(song: track, artwork: preview.artwork)
                     .frame(width: 300, height: 48, alignment: .leading)

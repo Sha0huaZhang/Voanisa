@@ -16,6 +16,9 @@ struct PlaylistDetailView: View {
     @State private var draggingID: UUID?
     /// Pointer distance from the dragged row's top, fixed when the drag starts.
     @State private var dragGrabOffsetY: CGFloat?
+    /// The pointer's last global position, in a class so a move does not
+    /// re-evaluate the list.
+    @State private var dragPointer = DragPointer()
     @State private var rowFrames = RowFrames()
     @State private var dropTargetPlaylist: UUID?
     @State private var scroller = ListAutoScroller()
@@ -118,13 +121,13 @@ struct PlaylistDetailView: View {
                                                 pointerStartY: start.y,
                                                 rowMinY: rowFrames.values[track.id]?.minY ?? start.y
                                             )
+                                            scroller.beginDrag {
+                                                finishDragAtLastPointer(of: track)
+                                            }
                                         }
+                                        dragPointer.value = pointer
                                         onDragPreview(
-                                            SongDragPreview(
-                                                songID: track.id,
-                                                artwork: artwork,
-                                                pointer: pointer
-                                            )
+                                            dragPreview(for: track, artwork: artwork, pointer: pointer)
                                         )
 
                                         let target = playlistHitTest(pointer)
@@ -144,7 +147,7 @@ struct PlaylistDetailView: View {
                                         }
                                     },
                                     onDragEnded: { pointer, start in
-                                        scroller.stop()
+                                        scroller.endDrag()
 
                                         if let playlistID = playlistHitTest(pointer) {
                                             onDropOnPlaylist(track, playlistID)
@@ -335,6 +338,45 @@ struct PlaylistDetailView: View {
         .font(.title3)
     }
 
+    /// Builds the floating-row description with the blue drop line.
+    private func dragPreview(
+        for track: Track,
+        artwork: NSImage?,
+        pointer: CGPoint
+    ) -> SongDragPreview {
+        let centreY = pointer.y - (dragGrabOffsetY ?? 0)
+        let rows = visibleRows()
+        let target = SongReorder.dropTarget(draggedCentreY: centreY, rows: rows)
+        let lineFrame = rows.first?.frame ?? rowFrames.values[track.id]
+        return SongDragPreview(
+            songID: track.id,
+            artwork: artwork,
+            pointer: pointer,
+            dropLineY: target?.lineY,
+            dropLineX: lineFrame?.minX ?? 0,
+            dropLineWidth: lineFrame?.width ?? 0
+        )
+    }
+
+    private func visibleRows() -> [(index: Int, frame: CGRect)] {
+        tracks.enumerated().compactMap { index, item in
+            guard let frame = rowFrames.values[item.id] else { return nil }
+            return (index, frame)
+        }
+    }
+
+    /// Closes a drag the gesture never ended, using the last pointer position.
+    private func finishDragAtLastPointer(of track: Track) {
+        guard draggingID == track.id else { return }
+        let pointer = dragPointer.value
+        if let playlistID = playlistHitTest(pointer) {
+            onDropOnPlaylist(track, playlistID)
+            clearDragState()
+            return
+        }
+        finishDrag(of: track, pointer: pointer)
+    }
+
     private func clearDragState() {
         draggingID = nil
         dragGrabOffsetY = nil
@@ -349,11 +391,7 @@ struct PlaylistDetailView: View {
         defer { clearDragState() }
 
         let centreY = pointer.y - (dragGrabOffsetY ?? 0)
-        let visible = tracks.enumerated().compactMap { index, item -> (index: Int, centreY: CGFloat)? in
-            guard let frame = rowFrames.values[item.id] else { return nil }
-            return (index, frame.midY)
-        }
-        guard let slot = SongReorder.slot(draggedCentreY: centreY, visibleRows: visible) else {
+        guard let slot = SongReorder.slot(draggedCentreY: centreY, rows: visibleRows()) else {
             return
         }
         let reordered = SongReorder.moving(track.id, toSlot: slot, in: tracks)

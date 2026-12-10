@@ -60,21 +60,46 @@ final class SongReorderTests: XCTestCase {
         XCTAssertTrue(result.isEmpty)
     }
 
-    func testDropSlotFollowsVisibleRowsAfterScrolling() {
-        // The list has scrolled so only songs 40...42 are on screen; their
-        // centres move with the scroll. Dropping above the first visible row
-        // must land at its index, not at a slot derived from the drag start.
-        let rows = [(index: 40, centreY: CGFloat(100)),
-                    (index: 41, centreY: CGFloat(150)),
-                    (index: 42, centreY: CGFloat(200))]
-
-        XCTAssertEqual(SongReorder.slot(draggedCentreY: 60, visibleRows: rows), 40)
-        XCTAssertEqual(SongReorder.slot(draggedCentreY: 120, visibleRows: rows), 41)
-        XCTAssertEqual(SongReorder.slot(draggedCentreY: 180, visibleRows: rows), 42)
-        XCTAssertEqual(SongReorder.slot(draggedCentreY: 400, visibleRows: rows), 43)
+    private func rows(_ indices: [Int], height: CGFloat = 50, top: CGFloat = 100)
+        -> [(index: Int, frame: CGRect)] {
+        indices.map { index in
+            let y = top + CGFloat(index - (indices.first ?? index)) * height
+            return (index, CGRect(x: 0, y: y, width: 300, height: height))
+        }
     }
 
-    func testDropSlotIsNilWithoutVisibleRows() {
-        XCTAssertNil(SongReorder.slot(draggedCentreY: 10, visibleRows: []))
+    func testDropSlotFollowsVisibleRowsAfterScrolling() {
+        // Only songs 40...42 are on screen; dropping above the first one must
+        // land at its index, not at a slot derived from the drag start.
+        let visible = rows([40, 41, 42])
+        // Frames: 40 → 100...150, 41 → 150...200, 42 → 200...250.
+
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 60, rows: visible), 40)
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 180, rows: visible), 42)
+        XCTAssertEqual(SongReorder.slot(draggedCentreY: 400, rows: visible), 43)
+    }
+
+    func testDropLineSitsOnTheNearestDivider() {
+        let visible = rows([10, 11, 12])
+        // Frames: 10 → 100...150, 11 → 150...200, 12 → 200...250.
+
+        let aboveFirst = SongReorder.dropTarget(draggedCentreY: 60, rows: visible)
+        XCTAssertEqual(aboveFirst?.slot, 10)
+        XCTAssertEqual(aboveFirst?.lineY, 100)
+
+        // 170 is still above row 11's centre (175), so the line sits on the
+        // divider above row 11 and the row would land in slot 11.
+        let middle = SongReorder.dropTarget(draggedCentreY: 170, rows: visible)
+        XCTAssertEqual(middle?.slot, 11)
+        XCTAssertEqual(middle?.lineY, 150)
+
+        let belowLast = SongReorder.dropTarget(draggedCentreY: 400, rows: visible)
+        XCTAssertEqual(belowLast?.slot, 13)
+        XCTAssertEqual(belowLast?.lineY, 250)
+    }
+
+    func testDropTargetIsNilWithoutVisibleRows() {
+        XCTAssertNil(SongReorder.dropTarget(draggedCentreY: 10, rows: []))
+        XCTAssertNil(SongReorder.slot(draggedCentreY: 10, rows: []))
     }
 }
