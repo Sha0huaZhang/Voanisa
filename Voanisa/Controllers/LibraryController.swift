@@ -86,10 +86,6 @@ final class LibraryController: ObservableObject {
         }
     }
 
-    var visibleTracks: [Track] {
-        SongSearch.filter(tracks, query: searchText)
-    }
-
     func track(id: UUID?) -> Track? {
         guard let id else { return nil }
         return tracks.first { $0.id == id }

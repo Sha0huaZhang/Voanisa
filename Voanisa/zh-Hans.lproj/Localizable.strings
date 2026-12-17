@@ -70,9 +70,10 @@
 "player.previous"   = "上一首";
 "player.playPause"  = "播放 / 暂停";
 "player.next"       = "下一首";
-"player.repeat"     = "循环播放";
-"player.shuffle.on" = "随机播放：开";
-"player.shuffle.off" = "随机播放：关";
+"player.mode.sequential" = "顺序播放：播到列表末尾停下（点按切换模式）";
+"player.mode.loop"       = "列表循环：播到列表末尾回到开头（点按切换模式）";
+"player.mode.single"     = "单曲循环：反复播这一首（点按切换模式）";
+"player.mode.shuffle"    = "随机播放：把当前列表排成随机顺序，按这个顺序循环播放（点按切换模式）";
 
 /* 即将推出 */
 "playlists.comingSoon.title" = "歌单功能即将推出";

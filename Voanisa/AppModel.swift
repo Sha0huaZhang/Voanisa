@@ -2,9 +2,18 @@ import Foundation
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var selection: SidebarItem? = .songs
-    @Published var repeatMode: RepeatMode = .off
-    @Published var isShuffleOn = false
+    @Published var selection: SidebarItem? = .songs {
+        didSet {
+            if selection != oldValue { syncShuffleScope() }
+        }
+    }
+    /// 播放模式：顺序播放 / 列表循环 / 单曲循环 / 随机播放，由控制条那一颗按钮循环切换
+    @Published var playbackMode: PlaybackMode = .sequential
+
+    /// 随机播放表；nil 表示不在随机播放
+    @Published private(set) var shuffleTable: ShuffleTable?
+    /// 建表时所在的列表：换了列表就按新列表重排，所以歌单里随机只在歌单内随机
+    private var shuffleScope: PlaybackScope?
 
     @Published var errorMessage: String?
     @Published var isShowingError = false
@@ -114,7 +123,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var activeTracks: [Track] {
+    /// 当前列表本身的顺序，未套随机表
+    private var baseTracks: [Track] {
         switch activeScope {
         case .library:
             return library.tracks
@@ -122,6 +132,13 @@ final class AppModel: ObservableObject {
             guard let playlist = library.playlist(id: id) else { return [] }
             return library.tracks(in: playlist)
         }
+    }
+
+    /// 实际使用的顺序：随机播放时套随机表。列表显示、上一首/下一首、曲末接歌
+    /// 都读这里，因此看到的就是会播的顺序。
+    var activeTracks: [Track] {
+        guard playbackMode == .shuffle, let shuffleTable else { return baseTracks }
+        return shuffleTable.apply(to: baseTracks)
     }
 
     // MARK: - Playback
@@ -166,48 +183,75 @@ final class AppModel: ObservableObject {
             return
         }
 
-        // Shuffle only steers "next" and auto-advance: it picks another song in
-        // the visible list. "Previous" still walks the list, so the user can
-        // always step back to the song they just came from.
-        if isShuffleOn, offset > 0, list.count > 1 {
-            let others = list.filter { $0.id != currentID }
-            if let target = others.randomElement() {
-                play(target)
-                return
-            }
-        }
-
         guard let targetID = PlaybackNavigation.targetID(
             currentID: currentID,
             trackIDs: list.map(\.id),
             offset: offset,
-            repeatAll: repeatMode == .all
+            repeatAll: isListLooping
         ), let target = list.first(where: { $0.id == targetID }) else {
             return
         }
         play(target)
     }
 
-    func cycleRepeatMode() {
-        switch repeatMode {
-        case .off: repeatMode = .all
-        case .all: repeatMode = .one
-        case .one: repeatMode = .off
-        }
-        Diagnostics.log("循环模式 -> \(repeatMode.rawValue)")
+    /// 列表是否首尾相接：列表循环与随机播放都算（随机播放播到表尾回到表头）
+    private var isListLooping: Bool {
+        playbackMode == .loop || playbackMode == .shuffle
     }
 
-    func toggleShuffle() {
-        isShuffleOn.toggle()
-        Diagnostics.log("随机播放 -> \(isShuffleOn ? "开" : "关")")
+    /// 模式按钮：顺序播放 → 列表循环 → 单曲循环 → 随机播放 → 顺序播放
+    func cyclePlaybackMode() {
+        let all = PlaybackMode.allCases
+        let index = all.firstIndex(of: playbackMode) ?? 0
+        setPlaybackMode(all[(index + 1) % all.count])
+    }
+
+    /// 切换播放模式。进随机播放时把当前列表整张排成随机顺序（见 ShuffleTable），
+    /// 离开时丢掉表、恢复列表原来的顺序；再次进入会重新排一次。
+    func setPlaybackMode(_ mode: PlaybackMode) {
+        let previous = playbackMode
+        playbackMode = mode
+
+        if mode == .shuffle {
+            let table = ShuffleOrder.makeTable(from: baseTracks)
+            shuffleTable = table
+            shuffleScope = activeScope
+            Diagnostics.log("随机播放：\(scopeName)共 \(table.ids.count) 首，种子 \(table.seed)")
+        } else if let table = shuffleTable {
+            shuffleTable = nil
+            shuffleScope = nil
+            Diagnostics.log("关闭随机播放：恢复列表顺序（原表共 \(table.ids.count) 首）")
+        }
+        Diagnostics.log("播放模式 -> \(playbackMode.rawValue)")
+    }
+
+    /// 换到别的列表（曲库 ↔ 某个歌单）后按新列表重排随机表。
+    /// 只重建表，不动正在播放的曲目：随机播放只是重新决定顺序。
+    private func syncShuffleScope() {
+        guard playbackMode == .shuffle, shuffleScope != activeScope else { return }
+        let table = ShuffleOrder.makeTable(from: baseTracks)
+        shuffleTable = table
+        shuffleScope = activeScope
+        Diagnostics.log("随机播放：换到\(scopeName)，重新排表共 \(table.ids.count) 首，种子 \(table.seed)")
+    }
+
+    private var scopeName: String {
+        switch activeScope {
+        case .library:
+            return "曲库"
+        case .playlist(let id):
+            return "歌单《\(library.playlist(id: id)?.name ?? "?")》"
+        }
     }
 
     private func advanceAfterFinish() {
-        switch repeatMode {
-        case .one:
+        switch playbackMode {
+        case .single:
             player.seek(to: 0)
             player.togglePlayPause()
-        case .all, .off:
+        case .loop, .shuffle, .sequential:
+            // 随机播放按随机表走（表尾回到表头）；顺序播放到列表末尾就停下，
+            // 因为 repeatAll 是 false，playOffset 不产生目标。
             playOffset(1)
         }
     }

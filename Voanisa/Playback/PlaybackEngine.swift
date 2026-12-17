@@ -1,10 +1,20 @@
 import Foundation
 import MediaPlayer
 
-enum RepeatMode: String, CaseIterable, Sendable {
-    case off
-    case all
-    case one
+/// 控制条上的播放模式：顺序播放 / 列表循环 / 单曲循环 / 随机播放。
+///
+/// 随机播放就是其中一种模式，而不是另开的开关：切到它时把当前列表（曲库或正在看的
+/// 歌单）整张排成随机顺序（见 ShuffleTable），之后列表显示、上一首/下一首、曲末接歌
+/// 都照这张表走；播到表尾回到表头。再切走即恢复列表原来的顺序。
+enum PlaybackMode: String, CaseIterable, Sendable {
+    /// Play through the list, then stop at the end.
+    case sequential = "off"
+    /// Loop the list.
+    case loop = "all"
+    /// Loop the current song.
+    case single = "one"
+    /// Shuffle the list itself and loop through that order.
+    case shuffle = "shuffle"
 }
 
 enum PlaybackError: LocalizedError {
@@ -71,6 +81,9 @@ final class PlaybackEngine: ObservableObject {
         duration = streaming.duration
         startTimer()
         updateNowPlaying(force: true)
+        // 换曲时再认领一次「正在播放」：只重写一遍 playing 不算状态变化，别的 app
+        // （通常是 Apple Music）换曲时就会把媒体键的路由抢走（见 MediaKeys）。
+        MediaKeys.reclaimNowPlaying()
         Diagnostics.log(
             "播放《\(track.title)》 \(url.lastPathComponent)（Rust 解码 · \(streaming.codec)）"
         )

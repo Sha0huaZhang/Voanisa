@@ -71,9 +71,10 @@
 "player.previous"   = "Previous";
 "player.playPause"  = "Play / Pause";
 "player.next"       = "Next";
-"player.repeat"     = "Repeat";
-"player.shuffle.on" = "Shuffle on";
-"player.shuffle.off" = "Shuffle off";
+"player.mode.sequential" = "Play in order: stops at the end of the list (click to change mode)";
+"player.mode.loop"       = "Repeat the list: back to the top after the last song (click to change mode)";
+"player.mode.single"     = "Repeat one: play this song over and over (click to change mode)";
+"player.mode.shuffle"    = "Shuffle: lay this list out in a random order and loop through it (click to change mode)";
 
 /* Coming soon */
 "playlists.comingSoon.title" = "Playlists are coming soon";

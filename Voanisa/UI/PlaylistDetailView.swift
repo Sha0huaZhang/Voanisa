@@ -53,8 +53,22 @@ struct PlaylistDetailView: View {
         library.playlist(id: playlist.id)
     }
 
-    private var tracks: [Track] {
+    /// 歌单本身的顺序：封面与数量用它，不受随机播放影响
+    private var baseTracks: [Track] {
         currentPlaylist.map { library.tracks(in: $0) } ?? []
+    }
+
+    /// 实际显示的歌曲：随机播放时按随机表重排（播放顺序也是这张表）
+    private var tracks: [Track] {
+        if model.playbackMode == .shuffle, model.activeScope == .playlist(playlist.id) {
+            return model.activeTracks
+        }
+        return baseTracks
+    }
+
+    /// 随机播放期间显示的是随机表，拖动会与表冲突，因此禁用
+    private var isReorderingDisabled: Bool {
+        model.playbackMode == .shuffle
     }
 
     var body: some View {
@@ -93,7 +107,7 @@ struct PlaylistDetailView: View {
                                     isPlaying: track.id == player.currentTrackID && player.isPlaying,
                                     isDragging: draggingID == track.id,
                                     isHovered: hoveredID == track.id,
-                                    isReorderEnabled: true,
+                                    isReorderEnabled: !isReorderingDisabled,
                                     showsSeparator: true,
                                     onSelect: { model.selectedTrackID = track.id },
                                     onPlay: { model.play(track) },
@@ -223,7 +237,7 @@ struct PlaylistDetailView: View {
 
     private func header(_ playlist: Playlist) -> some View {
         HStack(spacing: 14) {
-            PlaylistHeaderArtwork(coverFileName: tracks.first?.coverFileName)
+            PlaylistHeaderArtwork(coverFileName: baseTracks.first?.coverFileName)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(playlist.name)
@@ -328,12 +342,12 @@ struct PlaylistDetailView: View {
             .buttonStyle(.plain)
             .help("player.next")
 
-            Button(action: model.cycleRepeatMode) {
-                Image(systemName: model.repeatMode == .one ? "repeat.1" : "repeat")
-                    .foregroundColor(model.repeatMode == .off ? .primary : .red)
+            Button(action: model.cyclePlaybackMode) {
+                Image(systemName: model.playbackMode.icon)
+                    .foregroundColor(model.playbackMode == .sequential ? .primary : .red)
             }
             .buttonStyle(.plain)
-            .help("player.repeat")
+            .help(model.playbackMode.helpKey)
         }
         .font(.title3)
     }

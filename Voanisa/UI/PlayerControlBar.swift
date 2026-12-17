@@ -52,13 +52,6 @@ struct PlayerControlBar: View {
 
     private var transportButtons: some View {
         HStack(spacing: 16) {
-            Button(action: model.toggleShuffle) {
-                Image(systemName: "shuffle")
-                    .foregroundColor(model.isShuffleOn ? .accentColor : .primary)
-            }
-            .buttonStyle(.plain)
-            .help(model.isShuffleOn ? "player.shuffle.on" : "player.shuffle.off")
-
             Button(action: { model.playOffset(-1) }) {
                 Image(systemName: "backward.fill")
             }
@@ -80,12 +73,13 @@ struct PlayerControlBar: View {
             .keyboardShortcut(.rightArrow, modifiers: .option)
             .help("player.next")
 
-            Button(action: model.cycleRepeatMode) {
-                Image(systemName: model.repeatMode == .one ? "repeat.1" : "repeat")
-                    .foregroundColor(model.repeatMode == .off ? .primary : .accentColor)
+            // 播放模式：顺序播放 / 列表循环 / 单曲循环 / 随机播放，一颗按钮依次切换
+            Button(action: model.cyclePlaybackMode) {
+                Image(systemName: model.playbackMode.icon)
+                    .foregroundColor(model.playbackMode == .sequential ? .primary : .accentColor)
             }
             .buttonStyle(.plain)
-            .help("player.repeat")
+            .help(model.playbackMode.helpKey)
         }
         .font(.title3)
     }
@@ -212,5 +206,28 @@ struct PlayerControlBar: View {
         guard seconds.isFinite, seconds >= 0 else { return "0:00" }
         let total = Int(seconds)
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+// MARK: - 播放模式在控制条上的样子
+
+extension PlaybackMode {
+    /// The symbol shown on the mode button.
+    var icon: String {
+        switch self {
+        case .sequential, .loop: return "repeat"
+        case .single: return "repeat.1"
+        case .shuffle: return "shuffle"
+        }
+    }
+
+    /// Tooltip explaining what is on and what clicking does.
+    var helpKey: LocalizedStringKey {
+        switch self {
+        case .sequential: return "player.mode.sequential"
+        case .loop: return "player.mode.loop"
+        case .single: return "player.mode.single"
+        case .shuffle: return "player.mode.shuffle"
+        }
     }
 }

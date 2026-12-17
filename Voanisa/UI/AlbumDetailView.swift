@@ -235,12 +235,12 @@ struct AlbumDetailView: View {
             .buttonStyle(.plain)
             .help("player.next")
 
-            Button(action: model.cycleRepeatMode) {
-                Image(systemName: model.repeatMode == .one ? "repeat.1" : "repeat")
-                    .foregroundColor(model.repeatMode == .off ? .primary : .red)
+            Button(action: model.cyclePlaybackMode) {
+                Image(systemName: model.playbackMode.icon)
+                    .foregroundColor(model.playbackMode == .sequential ? .primary : .red)
             }
             .buttonStyle(.plain)
-            .help("player.repeat")
+            .help(model.playbackMode.helpKey)
         }
         .font(.title3)
     }

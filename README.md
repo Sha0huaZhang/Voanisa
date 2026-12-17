@@ -17,7 +17,7 @@ A local music library for macOS, in the visual spirit of Elysia.
 
 [Click here to Downloads](https://voanisa.macwave.org/Downloads/)
 
-This repository contains **Voanisa 1.2.1**. Every imported audio file
+This repository contains **Voanisa 1.2.2**. Every imported audio file
 becomes one song in a self-contained library. Audio is copied into the library,
 named by the user, given a square cover, and played locally — no Apple Music
 dependency and no files written outside the library.
@@ -53,8 +53,11 @@ GitHub's language bar so it reflects the two languages the project is written in
   playlist — never an unrelated queue
 - Songs without a cover use a gray music-note placeholder everywhere
 - Copy audio into `~/Music/Voanisa`, leaving the originals untouched
-- Local playback with play/pause, previous/next, seek, volume, repeat, shuffle and
-  media keys; the Rust core decodes every supported format
+- Local playback with play/pause, previous/next, seek, volume and media keys; one
+  button cycles the playback mode — in order, repeat the list, repeat one, or
+  shuffle, which lays the current list (library or the open playlist) out in a
+  random order and plays through that order rather than picking a random song
+  each time; the Rust core decodes every supported format
 - Search, drag-to-reorder, hover play button and double-click to play
 - Elysia-style clean list: artwork on the left, title over artist, red now-playing state,
   white content area with soft row separators and a glass transport bar
