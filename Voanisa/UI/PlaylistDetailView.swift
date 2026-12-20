@@ -53,22 +53,9 @@ struct PlaylistDetailView: View {
         library.playlist(id: playlist.id)
     }
 
-    /// 歌单本身的顺序：封面与数量用它，不受随机播放影响
-    private var baseTracks: [Track] {
-        currentPlaylist.map { library.tracks(in: $0) } ?? []
-    }
-
-    /// 实际显示的歌曲：随机播放时按随机表重排（播放顺序也是这张表）
+    /// 歌单的歌曲，按歌单自己的顺序。随机播放不改界面显示（随机表只在程序内部使用）。
     private var tracks: [Track] {
-        if model.playbackMode == .shuffle, model.activeScope == .playlist(playlist.id) {
-            return model.activeTracks
-        }
-        return baseTracks
-    }
-
-    /// 随机播放期间显示的是随机表，拖动会与表冲突，因此禁用
-    private var isReorderingDisabled: Bool {
-        model.playbackMode == .shuffle
+        currentPlaylist.map { library.tracks(in: $0) } ?? []
     }
 
     var body: some View {
@@ -107,7 +94,7 @@ struct PlaylistDetailView: View {
                                     isPlaying: track.id == player.currentTrackID && player.isPlaying,
                                     isDragging: draggingID == track.id,
                                     isHovered: hoveredID == track.id,
-                                    isReorderEnabled: !isReorderingDisabled,
+                                    isReorderEnabled: true,
                                     showsSeparator: true,
                                     onSelect: { model.selectedTrackID = track.id },
                                     onPlay: { model.play(track) },
@@ -237,7 +224,7 @@ struct PlaylistDetailView: View {
 
     private func header(_ playlist: Playlist) -> some View {
         HStack(spacing: 14) {
-            PlaylistHeaderArtwork(coverFileName: baseTracks.first?.coverFileName)
+            PlaylistHeaderArtwork(coverFileName: tracks.first?.coverFileName)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(playlist.name)

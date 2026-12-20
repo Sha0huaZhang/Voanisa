@@ -25,16 +25,11 @@ struct SongListView: View {
     /// are hovered and light two bands at once.
     @State private var hoveredID: UUID?
 
-    /// 列表显示的歌曲：随机播放时按随机表重排，搜索再筛一遍。
-    /// 播放顺序用的也是同一张表，所以看到的顺序就是会播的顺序。
+    /// 列表显示的歌曲：始终按列表原来的顺序（随机播放不改界面），搜索再筛一遍。
     private var songs: [Track] {
-        SongSearch.filter(model.activeTracks, query: library.searchText)
+        SongSearch.filter(model.baseTracks, query: library.searchText)
     }
     private var isSearching: Bool { SongSearch.isActive(library.searchText) }
-    /// 随机播放期间显示的是随机表，拖动会与表冲突，因此禁用
-    private var isReorderingDisabled: Bool {
-        isSearching || model.playbackMode == .shuffle
-    }
 
     /// Returns the playlist whose sidebar row is under `point`, if any. Supplied
     /// by `ContentView`, which owns the sidebar row frames.
@@ -102,7 +97,7 @@ struct SongListView: View {
                                 isPlaying: song.id == player.currentTrackID && player.isPlaying,
                                 isDragging: draggingID == song.id,
                                 isHovered: hoveredID == song.id,
-                                isReorderEnabled: !isReorderingDisabled,
+                                isReorderEnabled: !isSearching,
                                 showsSeparator: true,
                                 onSelect: { model.selectedTrackID = song.id },
                                 onPlay: { model.play(song) },

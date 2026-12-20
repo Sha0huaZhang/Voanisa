@@ -123,8 +123,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// 当前列表本身的顺序，未套随机表
-    private var baseTracks: [Track] {
+    /// 当前列表本身的顺序（界面显示用的顺序，不受随机播放影响）
+    var baseTracks: [Track] {
         switch activeScope {
         case .library:
             return library.tracks
@@ -134,8 +134,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// 实际使用的顺序：随机播放时套随机表。列表显示、上一首/下一首、曲末接歌
-    /// 都读这里，因此看到的就是会播的顺序。
+    /// 播放实际使用的顺序：随机播放时套随机表。只给上一首/下一首、曲末接歌用；
+    /// 界面列表仍按 `baseTracks` 显示——随机表只留在程序内部。
     var activeTracks: [Track] {
         guard playbackMode == .shuffle, let shuffleTable else { return baseTracks }
         return shuffleTable.apply(to: baseTracks)
