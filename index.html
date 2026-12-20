@@ -525,12 +525,12 @@
 
     <div class="version-block" style="color: var(--ink); font-size: 0.95rem; margin-top: -10px; margin-bottom: 30px;">
         <div data-lang="en">
-            <span class="v-line">Latest Version : 1.1.1</span>
-            <span class="v-line">Released on 2026-11-07</span>
+            <span class="v-line">Latest Version : 1.2.5</span>
+            <span class="v-line">Released on 2026-12-20</span>
         </div>
         <div data-lang="zh">
-            <span class="v-line">最新版本：1.1.1</span>
-            <span class="v-line">发布于 2026-11-07</span>
+            <span class="v-line">最新版本：1.2.5</span>
+            <span class="v-line">发布于 2026-12-20</span>
         </div>
     </div>
 
@@ -597,12 +597,12 @@
         <div class="install-row">
         <div class="install-text">
         <ol style="font-size: 1.1rem; line-height: 1.8; padding-left: 1.2em;" data-lang="en">
-            <li>Download <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.1.1.dmg</code> from the <a href="Downloads/" style="color: var(--ink);"><strong>Download Page</strong>(Click to open)</a> or the <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">releases page</a>.</li>
+            <li>Download <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.2.5.dmg</code> from the <a href="Downloads/" style="color: var(--ink);"><strong>Download Page</strong>(Click to open)</a> or the <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">releases page</a>.</li>
             <li>Open the DMG and drag <strong>Voanisa</strong> onto the <strong>Applications</strong> shortcut.</li>
             <li>Launch Voanisa and press <strong>Import Audio</strong> (⌘O) to add your first files.</li>
         </ol>
         <ol style="font-size: 1.1rem; line-height: 1.8; padding-left: 1.2em;" data-lang="zh">
-            <li>从<a href="Downloads/" style="color: var(--ink);"><strong>下载页面</strong>（点击跳转）</a>或 <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">Releases 页面</a>下载 <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.1.1.dmg</code>。</li>
+            <li>从<a href="Downloads/" style="color: var(--ink);"><strong>下载页面</strong>（点击跳转）</a>或 <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">Releases 页面</a>下载 <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.2.5.dmg</code>。</li>
             <li>打开 DMG，把 <strong>Voanisa</strong> 拖到 <strong>Applications</strong> 快捷方式上。</li>
             <li>启动 Voanisa，点「导入音频」（⌘O）添加第一批文件。</li>
         </ol>
@@ -626,6 +626,32 @@
             <pre><span class="code-dollar">$</span> xattr -dr com.apple.quarantine /Applications/Voanisa.app</pre>
         </div>
 
+        <h3 style="font-size: 1.4rem; margin-top: 30px;" data-lang="en">Homebrew</h3>
+        <h3 style="font-size: 1.4rem; margin-top: 30px;" data-lang="zh">Homebrew</h3>
+        <p style="font-size: 1.1rem; line-height: 1.6; opacity: 0.9;" data-lang="en">
+            Or install with Homebrew Cask. Homebrew 7 only loads a third-party tap after it is trusted, so trust the tap first:
+        </p>
+        <p style="font-size: 1.1rem; line-height: 1.6; opacity: 0.9;" data-lang="zh">
+            也可以用 Homebrew Cask 安装。Homebrew 7 只会加载信任过的第三方 tap，所以先 trust 再装：
+        </p>
+        <div class="code-container has-copy-btn">
+            <button class="copy-btn" onclick="copyCode(this)">
+                <div class="copy-icon">
+                    <div class="square-back"></div>
+                    <div class="square-front"></div>
+                </div>
+            </button>
+            <pre><span class="code-dollar">$</span> brew trust sha0huazhang/voanisa
+<span class="code-dollar">$</span> brew tap sha0huazhang/voanisa
+<span class="code-dollar">$</span> brew install --cask voanisa</pre>
+        </div>
+        <p style="font-size: 1.1rem; line-height: 1.6; opacity: 0.9;" data-lang="en">
+            Later updates: <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">brew upgrade --cask voanisa</code>
+        </p>
+        <p style="font-size: 1.1rem; line-height: 1.6; opacity: 0.9;" data-lang="zh">
+            以后升级：<code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">brew upgrade --cask voanisa</code>
+        </p>
+
         <h2 style="font-size: 1.8rem; border-bottom: 2px solid var(--rule); padding-bottom: 10px; margin-top: 40px;" data-lang="en">Usage</h2>
         <h2 style="font-size: 1.8rem; border-bottom: 2px solid var(--rule); padding-bottom: 10px; margin-top: 40px;" data-lang="zh">使用方法</h2>
 
@@ -637,7 +663,7 @@
             <li><strong>Delete a song</strong> — select it and press <strong>⌘D</strong> or <strong>Delete</strong>; the file moves to the Trash.</li>
             <li><strong>Rename a song</strong> — right-click it and choose <strong>Rename</strong>; the new name is written into the file's tags too. Two songs may share a name, so the dialog only warns.</li>
             <li><strong>Playlists</strong> — create one in the sidebar; its header shows the first song's cover; the sheet searches your library and remembers the order you pick.</li>
-            <li><strong>Repeat mode and language</strong> — the playback-mode button at the top, and <strong>Settings</strong> in the sidebar.</li>
+            <li><strong>Playback mode and language</strong> — the mode button at the top cycles play in order / repeat the list / repeat one / shuffle (shuffle lays the list out in one random order and loops through it; the list on screen keeps its normal order), plus <strong>Settings</strong> in the sidebar.</li>
             <li><strong>One song, many playlists</strong> — the <strong>Add to Playlist</strong> submenu ticks playlists on and off, so one pass covers all of them.</li>
             <li><strong>Long drags</strong> — dragging a song into the top or bottom edge scrolls the list, so a distant drop needs a single gesture.</li>
             <li><strong>Updates</strong> — <strong>Settings → Check for Updates</strong> asks GitHub for the newest release.</li>
@@ -650,7 +676,7 @@
             <li><strong>删除歌曲</strong> —— 选中后按 <strong>⌘D</strong> 或 <strong>Delete</strong>，文件会被移到废纸篓。</li>
             <li><strong>重命名歌曲</strong> —— 右键选<strong>重命名</strong>，新名字也会写进文件标签；允许同名歌曲，弹窗只会提示。</li>
             <li><strong>歌单</strong> —— 在侧栏新建，头部显示第一首的封面；选择器可以搜索曲库，并按你选中的顺序保存。</li>
-            <li><strong>循环模式与语言</strong> —— 顶部的播放模式按钮，以及侧栏的<strong>设置</strong>。</li>
+            <li><strong>播放模式与语言</strong> —— 顶部的模式按钮依次切换 顺序播放 / 列表循环 / 单曲循环 / 随机播放（随机播放把列表排成随机顺序循环播放，界面列表仍按原顺序显示），以及侧栏的<strong>设置</strong>。</li>
             <li><strong>一首歌加入多个歌单</strong> —— 「加入歌单」子菜单是勾选式的，一次可以勾上多个。</li>
             <li><strong>远距离拖动</strong> —— 把歌曲拖到列表上下边缘会自动滚动，一次就能拖到位置。</li>
             <li><strong>更新</strong> —— 在<strong>设置 → 查询最新版本</strong>里向 GitHub 查询最新版本。</li>
