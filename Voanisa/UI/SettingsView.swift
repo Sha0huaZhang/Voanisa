@@ -149,6 +149,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var versionContent: some View {
         ValueRow(title: "settings.version.current") { Text(AppVersion.current).textSelection(.enabled) }
+        ValueRow(title: "settings.version.source") { Text(installSourceKey) }
 
         HStack(spacing: 8) {
             Button("settings.version.check", action: checkForUpdates)
@@ -230,6 +231,11 @@ struct SettingsView: View {
         case nil:
             EmptyView()
         }
+    }
+
+    /// How this copy was installed — Homebrew Cask or a hand-dragged DMG
+    private var installSourceKey: LocalizedStringKey {
+        HomebrewCask.isInstalled ? "settings.version.source.cask" : "settings.version.source.dmg"
     }
 
     private func checkForUpdates() {

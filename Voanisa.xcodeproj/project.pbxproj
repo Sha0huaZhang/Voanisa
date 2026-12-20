@@ -600,7 +600,7 @@
 					"$(inherited)",
 					"$(SRCROOT)/Rust/build",
 				);
-				MARKETING_VERSION = 1.2.4;
+				MARKETING_VERSION = 1.2.5;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lvoanisa_ffi",
@@ -724,7 +724,7 @@
 					"$(inherited)",
 					"$(SRCROOT)/Rust/build",
 				);
-				MARKETING_VERSION = 1.2.4;
+				MARKETING_VERSION = 1.2.5;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lvoanisa_ffi",
