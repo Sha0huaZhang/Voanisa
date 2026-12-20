@@ -266,6 +266,7 @@
 "wma.setup.copyAction"      = "Copy into Voanisa";
 "wma.setup.done.title"      = "WMA is now supported";
 "wma.setup.done.message"    = "WMA files are converted to FLAC when you import them, so playback and metadata editing use the portable core like every other song. You can delete the copy at any time in Settings.";
+"wma.setup.done.close"      = "Done";
 "wma.setup.later"           = "Not Now";
 "wma.setup.back"            = "Back";
 "wma.setup.next"            = "Next";

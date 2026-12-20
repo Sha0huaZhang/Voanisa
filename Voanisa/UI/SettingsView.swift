@@ -109,7 +109,13 @@ struct SettingsView: View {
                     : LocalizedStringKey("settings.wma.disabled")
             )
         } icon: {
-            Image(systemName: ffmpegInstalled ? "checkmark.circle.fill" : "circle.dashed")
+            if ffmpegInstalled {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } else {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+            }
         }
         .font(.callout)
 

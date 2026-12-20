@@ -331,8 +331,17 @@ struct WMASetupSheet: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Button("wma.setup.later") {
-                onClose()
+            // 设置完成后这颗按钮不再代表「暂不设置」，改成「完成」
+            if step == .done {
+                Button("wma.setup.done.close") {
+                    onClose()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            } else {
+                Button("wma.setup.later") {
+                    onClose()
+                }
             }
 
             Spacer(minLength: 0)

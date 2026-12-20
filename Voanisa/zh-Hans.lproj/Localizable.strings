@@ -265,6 +265,7 @@
 "wma.setup.copyAction"      = "复制到 Voanisa";
 "wma.setup.done.title"      = "现在可以播放 WMA 了";
 "wma.setup.done.message"    = "导入 WMA 时会先转成 FLAC，之后的播放和编辑歌曲信息都由核心处理，和其他歌曲完全一样。你也可以随时在设置里删除这份副本。";
+"wma.setup.done.close"      = "完成";
 "wma.setup.later"           = "暂不设置";
 "wma.setup.back"            = "上一步";
 "wma.setup.next"            = "下一步";
