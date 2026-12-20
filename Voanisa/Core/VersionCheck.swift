@@ -69,6 +69,40 @@ enum VersionCheck {
     }
 }
 
+/// Recognises a copy installed by Homebrew Cask.
+///
+/// A cask-installed copy should be updated with `brew upgrade --cask`, not by
+/// dragging a new DMG over it — that overwrites the copy brew manages and the
+/// Caskroom record no longer matches what is on disk. Detection: the
+/// `Caskroom/<token>/<current version>` folder exists. If a DMG was dropped on
+/// top, the version no longer matches and this reads as a manual install.
+enum HomebrewCask {
+    static let token = "voanisa"
+
+    static var isInstalled: Bool {
+        caskroomDirectory(for: AppVersion.current) != nil
+    }
+
+    static var upgradeCommand: String { "brew upgrade --cask \(token)" }
+
+    private static let defaultPrefixes = ["/opt/homebrew", "/usr/local"]
+
+    /// `prefixes` is a parameter only so the lookup can be tested on a temp tree.
+    static func caskroomDirectory(
+        for version: String,
+        prefixes: [String] = defaultPrefixes
+    ) -> URL? {
+        for prefix in prefixes {
+            let dir = URL(fileURLWithPath: prefix)
+                .appendingPathComponent("Caskroom")
+                .appendingPathComponent(token)
+                .appendingPathComponent(version)
+            if FileManager.default.fileExists(atPath: dir.path) { return dir }
+        }
+        return nil
+    }
+}
+
 /// Asks GitHub for the newest release tag of this app.
 enum UpdateChecker {
     static let downloadPage = URL(string: "https://voanisa.macwave.org/Downloads/")!

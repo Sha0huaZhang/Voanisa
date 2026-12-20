@@ -171,6 +171,9 @@
 "settings.version.available" = "Version %@ is available.";
 "settings.version.guide"   = "Open the download page for the new .dmg, quit Voanisa, then open the DMG and drag Voanisa onto Applications, replacing the old copy.";
 "settings.version.download" = "Open Download Page";
+"settings.version.guide.cask" = "This copy was installed with Homebrew Cask. To update it, run this in Terminal:";
+"settings.version.copy" = "Copy Command";
+"settings.version.copied" = "Copied";
 "settings.version.failed"  = "Could not reach GitHub. Check your connection and try again.";
 "settings.about.tagline"   = "A local music library for macOS";
 "settings.about.description" = "Import audio, name it, design a square cover, and play it locally — no Apple Music required.";

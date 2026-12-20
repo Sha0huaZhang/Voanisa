@@ -74,6 +74,7 @@
 		DF7166D0D0DD4E7713254DF8 /* LibraryLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39A9C72705F2B739CDC513CB /* LibraryLocation.swift */; };
 		E12ABC8F44A5B368DEF42E13 /* RustStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77176AF1BAE01F0C61F10F04 /* RustStoreTests.swift */; };
 		E7260888AA4BF54D2D037716 /* AlbumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4003E604846E6D16234BCE0 /* AlbumTests.swift */; };
+		E761B72D1E7C20946AE776A0 /* HomebrewCaskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9802BDD35CCF9F9CA6D0C059 /* HomebrewCaskTests.swift */; };
 		E886B0631CEB759D89108AAB /* SongSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D115335B2AFC30E54AA8072 /* SongSearchTests.swift */; };
 		EBAD7F1A2613C03EB0585C68 /* AlbumEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5259FF389B3DB47313627A1C /* AlbumEditorSheet.swift */; };
 		ED8D4D13E78EC3A1072A9949 /* FFmpegSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FAB1CD61A4F6FE2333010A4 /* FFmpegSupport.swift */; };
@@ -146,6 +147,7 @@
 		924F8E972CC81A146559280E /* SongListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongListView.swift; sourceTree = "<group>"; };
 		94AB02D996D7332B60F92031 /* TrackMetadataEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMetadataEdit.swift; sourceTree = "<group>"; };
 		94F6771BF0A6A3FD11A93EA9 /* Album.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Album.swift; sourceTree = "<group>"; };
+		9802BDD35CCF9F9CA6D0C059 /* HomebrewCaskTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomebrewCaskTests.swift; sourceTree = "<group>"; };
 		98D723A53399756AA9BA6D66 /* DefaultArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultArtwork.swift; sourceTree = "<group>"; };
 		9A342DD02A493CFEF54AEF42 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
 		9BDAEF8412E70FBF89679BA1 /* MediaKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaKeys.swift; sourceTree = "<group>"; };
@@ -295,6 +297,7 @@
 				1846038C3D6159A7CADC5E7F /* FFmpegSupportTests.swift */,
 				FC88943A2A6285354A683454 /* FixtureTests.swift */,
 				BBFD7F9B49CEDF5D5CAB6466 /* HashParityTests.swift */,
+				9802BDD35CCF9F9CA6D0C059 /* HomebrewCaskTests.swift */,
 				00D527254EFD699A0247FCA5 /* ImportServiceTests.swift */,
 				28720B99011F82D1FA9AA3A8 /* LibraryLimitsTests.swift */,
 				59A70B1B29774AFCD9F1B405 /* LibraryStoreTests.swift */,
@@ -468,6 +471,7 @@
 				35A4D5D9D316B32375E31A52 /* FFmpegSupportTests.swift in Sources */,
 				449FD61E7F2000FD355F9E1E /* FixtureTests.swift in Sources */,
 				963396C8FFFCF21146BF02DE /* HashParityTests.swift in Sources */,
+				E761B72D1E7C20946AE776A0 /* HomebrewCaskTests.swift in Sources */,
 				5B01DE0010E67674FC3B3E8F /* ImportServiceTests.swift in Sources */,
 				C496A6B3E2C72C3F8A2B4CA6 /* LibraryLimitsTests.swift in Sources */,
 				F9C9F69EC190D4A65F1AB832 /* LibraryStoreTests.swift in Sources */,
@@ -596,7 +600,7 @@
 					"$(inherited)",
 					"$(SRCROOT)/Rust/build",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lvoanisa_ffi",
@@ -720,7 +724,7 @@
 					"$(inherited)",
 					"$(SRCROOT)/Rust/build",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lvoanisa_ffi",
