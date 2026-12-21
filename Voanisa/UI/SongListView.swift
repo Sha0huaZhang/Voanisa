@@ -661,14 +661,12 @@ struct SongRowView: View {
         .contextMenu {
             Button("common.play", action: onPlay)
 
-            Menu("lyrics.menu.add") {
-                Button("lyrics.menu.import", action: onImportLyrics)
-                Button("lyrics.menu.paste", action: onPasteLyrics)
-                if LyricsImportStore.hasImport(for: song.id.uuidString) {
-                    Divider()
-                    Button("lyrics.removeImport", role: .destructive, action: onRemoveLyrics)
-                }
+            Button("lyrics.import", action: onImportLyrics)
+            Button("lyrics.paste", action: onPasteLyrics)
+            if LyricsImportStore.hasImport(for: song.id.uuidString) {
+                Button("lyrics.removeImport", role: .destructive, action: onRemoveLyrics)
             }
+            Divider()
 
             Button("common.rename", action: onRename)
             Button("common.editMetadata", action: onEdit)

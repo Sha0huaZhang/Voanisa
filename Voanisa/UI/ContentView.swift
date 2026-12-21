@@ -88,6 +88,7 @@ struct ContentView: View {
         }
         .sheet(item: $model.lyricPasteTarget) { track in
             LyricsPasteSheet(
+                initialText: LyricsImportStore.loadText(for: track.id.uuidString) ?? "",
                 onImport: { text in
                     model.importPastedLyrics(text, for: track)
                 },
