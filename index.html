@@ -525,12 +525,12 @@
 
     <div class="version-block" style="color: var(--ink); font-size: 0.95rem; margin-top: -10px; margin-bottom: 30px;">
         <div data-lang="en">
-            <span class="v-line">Latest Version : 1.2.5</span>
-            <span class="v-line">Released on 2026-12-20</span>
+            <span class="v-line">Latest Version : 1.3.0</span>
+            <span class="v-line">Released on 2026-12-21</span>
         </div>
         <div data-lang="zh">
-            <span class="v-line">最新版本：1.2.5</span>
-            <span class="v-line">发布于 2026-12-20</span>
+            <span class="v-line">最新版本：1.3.0</span>
+            <span class="v-line">发布于 2026-12-21</span>
         </div>
     </div>
 
@@ -572,12 +572,14 @@
             <li><strong>One decoder for everything.</strong> MP3, AAC, ALAC, FLAC, WAV, AIFF, CAF, Ogg Vorbis, Opus, WavPack and Monkey's Audio all decode through the same Rust path, so every format behaves the same.</li>
             <li><strong>Built to be portable.</strong> Probing, tags, cover rendering, the SQLite library and the JSON snapshot are platform-independent Rust with tests, which keeps the macOS layer thin.</li>
             <li><strong>Covers that keep up.</strong> Give a whole import one cover, change a single song's cover from its context menu, or drag an image straight onto the cover box.</li>
+            <li><strong>Lyrics, built in.</strong> Press ⌘L for an Apple Music-style lyrics page: synced scrolling, word-by-word highlighting, intro dots, translations and transliterations, Japanese ruby readings centered above the kanji, and your own LRC/TTML import or paste. Lyrics are read from your import, embedded file tags, then LRCLIB.</li>
         </ul>
         <ul style="font-size: 1.1rem; line-height: 1.8; padding-left: 1.2em;" data-lang="zh">
             <li><strong>文件属于你。</strong>可以导入单个文件或整个文件夹；每个文件都会被复制进曲库、读取标签、计算哈希并去重。不上传，也不锁定在任何账号里。</li>
             <li><strong>一种解码路径。</strong>MP3、AAC、ALAC、FLAC、WAV、AIFF、CAF、Ogg Vorbis、Opus、WavPack 与 Monkey's Audio 都走同一套 Rust 解码，行为一致。</li>
             <li><strong>为可移植而写。</strong>探测、标签、封面渲染、SQLite 曲库与 JSON 快照都是带测试的跨平台 Rust，macOS 那一层因此很薄。</li>
             <li><strong>封面跟得上操作。</strong>整批导入可以统一用一张封面，右键即可更换单曲封面，也可以把图片直接拖到封面框上。</li>
+            <li><strong>内置歌词。</strong>按 ⌘L 打开 Apple Music 风格歌词页：同步滚动、逐字高亮、前奏三点、翻译与音译，日文假名默认居中注在汉字上方，还支持导入或粘贴自己的 LRC / TTML。歌词优先读取你的导入，其次读取音频文件内嵌标签，最后查询 LRCLIB。</li>
         </ul>
 
         <h2 style="font-size: 1.8rem; border-bottom: 2px solid var(--rule); padding-bottom: 10px; margin-top: 40px;" data-lang="en">Screenshots</h2>
@@ -597,12 +599,12 @@
         <div class="install-row">
         <div class="install-text">
         <ol style="font-size: 1.1rem; line-height: 1.8; padding-left: 1.2em;" data-lang="en">
-            <li>Download <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.2.5.dmg</code> from the <a href="Downloads/" style="color: var(--ink);"><strong>Download Page</strong>(Click to open)</a> or the <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">releases page</a>.</li>
+            <li>Download <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.3.0.dmg</code> from the <a href="Downloads/" style="color: var(--ink);"><strong>Download Page</strong>(Click to open)</a> or the <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">releases page</a>.</li>
             <li>Open the DMG and drag <strong>Voanisa</strong> onto the <strong>Applications</strong> shortcut.</li>
             <li>Launch Voanisa and press <strong>Import Audio</strong> (⌘O) to add your first files.</li>
         </ol>
         <ol style="font-size: 1.1rem; line-height: 1.8; padding-left: 1.2em;" data-lang="zh">
-            <li>从<a href="Downloads/" style="color: var(--ink);"><strong>下载页面</strong>（点击跳转）</a>或 <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">Releases 页面</a>下载 <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.2.5.dmg</code>。</li>
+            <li>从<a href="Downloads/" style="color: var(--ink);"><strong>下载页面</strong>（点击跳转）</a>或 <a href="https://github.com/Sha0huaZhang/Voanisa/releases" style="color: var(--ink);">Releases 页面</a>下载 <code style="background-color: var(--ink); color: #ffffff; padding: 2px 6px; border-radius: 4px;">Voanisa-1.3.0.dmg</code>。</li>
             <li>打开 DMG，把 <strong>Voanisa</strong> 拖到 <strong>Applications</strong> 快捷方式上。</li>
             <li>启动 Voanisa，点「导入音频」（⌘O）添加第一批文件。</li>
         </ol>
@@ -641,8 +643,8 @@
                     <div class="square-front"></div>
                 </div>
             </button>
-            <pre><span class="code-dollar">$</span> brew trust sha0huazhang/voanisa
-<span class="code-dollar">$</span> brew tap sha0huazhang/voanisa
+            <pre><span class="code-dollar">$</span> brew trust sha0huazhang/tap
+<span class="code-dollar">$</span> brew tap sha0huazhang/tap
 <span class="code-dollar">$</span> brew install --cask voanisa</pre>
         </div>
         <p style="font-size: 1.1rem; line-height: 1.6; opacity: 0.9;" data-lang="en">
@@ -663,6 +665,7 @@
             <li><strong>Delete a song</strong> — select it and press <strong>⌘D</strong> or <strong>Delete</strong>; the file moves to the Trash.</li>
             <li><strong>Rename a song</strong> — right-click it and choose <strong>Rename</strong>; the new name is written into the file's tags too. Two songs may share a name, so the dialog only warns.</li>
             <li><strong>Playlists</strong> — create one in the sidebar; its header shows the first song's cover; the sheet searches your library and remembers the order you pick.</li>
+            <li><strong>Lyrics ⌘L</strong> — open the lyrics page for the now-playing song. Lyrics come from a user-imported LRC/TTML first, then tags embedded in the audio file, then LRCLIB. Click a line to seek; right-click any song for <strong>Import Lyrics…</strong> or <strong>Paste Lyrics…</strong>. Ruby syntax <code>[漢字]{かんじ}</code> is centered above the base text; add a standalone <code>[ruby:below]</code> line for a reading line underneath.</li>
             <li><strong>Playback mode and language</strong> — the mode button at the top cycles play in order / repeat the list / repeat one / shuffle (shuffle lays the list out in one random order and loops through it; the list on screen keeps its normal order), plus <strong>Settings</strong> in the sidebar.</li>
             <li><strong>One song, many playlists</strong> — the <strong>Add to Playlist</strong> submenu ticks playlists on and off, so one pass covers all of them.</li>
             <li><strong>Long drags</strong> — dragging a song into the top or bottom edge scrolls the list, so a distant drop needs a single gesture.</li>
@@ -676,6 +679,7 @@
             <li><strong>删除歌曲</strong> —— 选中后按 <strong>⌘D</strong> 或 <strong>Delete</strong>，文件会被移到废纸篓。</li>
             <li><strong>重命名歌曲</strong> —— 右键选<strong>重命名</strong>，新名字也会写进文件标签；允许同名歌曲，弹窗只会提示。</li>
             <li><strong>歌单</strong> —— 在侧栏新建，头部显示第一首的封面；选择器可以搜索曲库，并按你选中的顺序保存。</li>
+            <li><strong>歌词 ⌘L</strong> —— 打开当前歌曲的歌词页。歌词优先使用你导入的 LRC / TTML，其次读取音频文件内嵌标签，最后查询 LRCLIB。点击歌词可跳转；右键任意歌曲可「导入歌词…」或「粘贴歌词…」。<code>[漢字]{かんじ}</code> 默认居中注在汉字上方，单独一行写 <code>[ruby:below]</code> 可改为整行读音放在下方。</li>
             <li><strong>播放模式与语言</strong> —— 顶部的模式按钮依次切换 顺序播放 / 列表循环 / 单曲循环 / 随机播放（随机播放把列表排成随机顺序循环播放，界面列表仍按原顺序显示），以及侧栏的<strong>设置</strong>。</li>
             <li><strong>一首歌加入多个歌单</strong> —— 「加入歌单」子菜单是勾选式的，一次可以勾上多个。</li>
             <li><strong>远距离拖动</strong> —— 把歌曲拖到列表上下边缘会自动滚动，一次就能拖到位置。</li>
