@@ -104,6 +104,9 @@ struct SongListView: View {
                                 onEdit: { model.requestMetadataEdit(song) },
                                 onRename: { model.requestRename(song) },
                                 onChangeCover: { model.requestCoverChange(song) },
+                                onImportLyrics: { model.requestImportLyrics(for: song) },
+                                onPasteLyrics: { model.lyricPasteTarget = song },
+                                onRemoveLyrics: { model.removeImportedLyrics(for: song) },
                                 onShowInFinder: { library.showInFinder(song) },
                                 onRemove: { model.requestDelete(song) },
                                 playlists: library.playlists,
@@ -544,6 +547,9 @@ struct SongRowView: View {
     let onEdit: () -> Void
     let onRename: () -> Void
     let onChangeCover: () -> Void
+    var onImportLyrics: () -> Void = {}
+    var onPasteLyrics: () -> Void = {}
+    var onRemoveLyrics: () -> Void = {}
     let onShowInFinder: () -> Void
     let onRemove: (() -> Void)?
     let playlists: [Playlist]
@@ -557,6 +563,7 @@ struct SongRowView: View {
     let onDragEnded: (CGPoint, CGPoint) -> Void
 
     @State private var artworkImage: NSImage?
+    @State private var hoverClearTask: DispatchWorkItem?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -633,13 +640,36 @@ struct SongRowView: View {
         }
         .opacity(isDragging ? 0.25 : 1)
         .animation(.easeOut(duration: 0.12), value: isHovered)
-        .onHover { onHoverChanged($0) }
+        .onHover { hovering in
+            hoverClearTask?.cancel()
+            if hovering {
+                onHoverChanged(true)
+            } else {
+                // Keep the row state steady while the pointer crosses into the
+                // context menu or its submenu; otherwise re-rendering the row
+                // closes the menu before “Paste Lyrics” can be clicked.
+                let task = DispatchWorkItem { onHoverChanged(false) }
+                hoverClearTask = task
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: task)
+            }
+        }
+        .onDisappear { hoverClearTask?.cancel() }
         .onTapGesture(count: 2) {
             onPlay()
         }
         .onTapGesture(perform: onSelect)
         .contextMenu {
             Button("common.play", action: onPlay)
+
+            Menu("lyrics.menu.add") {
+                Button("lyrics.menu.import", action: onImportLyrics)
+                Button("lyrics.menu.paste", action: onPasteLyrics)
+                if LyricsImportStore.hasImport(for: song.id.uuidString) {
+                    Divider()
+                    Button("lyrics.removeImport", role: .destructive, action: onRemoveLyrics)
+                }
+            }
+
             Button("common.rename", action: onRename)
             Button("common.editMetadata", action: onEdit)
             Button("common.changeCover", action: onChangeCover)

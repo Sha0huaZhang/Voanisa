@@ -545,6 +545,7 @@ final class LibraryController: ObservableObject {
 
     func remove(_ track: Track) {
         tracks.removeAll { $0.id == track.id }
+        LyricsImportStore.remove(for: track.id.uuidString)
         for index in playlists.indices {
             playlists[index].trackIDs.removeAll { $0 == track.id }
         }

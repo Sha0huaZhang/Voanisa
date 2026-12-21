@@ -80,6 +80,12 @@ struct PlayerControlBar: View {
             }
             .buttonStyle(.plain)
             .help(model.playbackMode.helpKey)
+
+            Button(action: model.presentLyrics) {
+                Image(systemName: "quote.bubble")
+            }
+            .buttonStyle(.plain)
+            .help("lyrics.button")
         }
         .font(.title3)
     }

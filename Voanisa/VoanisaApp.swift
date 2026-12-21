@@ -30,6 +30,11 @@ struct VoanisaApp: App {
                     model.imports.presentPanel()
                 }
                 .keyboardShortcut("o", modifiers: .command)
+
+                Button("menu.lyrics") {
+                    model.presentLyrics()
+                }
+                .keyboardShortcut("l", modifiers: .command)
             }
             // Delete lives in the Edit menu as well as on the Delete key, so it
             // can be found without knowing about the context menu.

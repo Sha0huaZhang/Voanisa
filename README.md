@@ -60,6 +60,13 @@ GitHub's language bar so it reflects the two languages the project is written in
   each time. That order stays inside the app — the list on screen keeps its
   normal order — and is dropped when you leave shuffle; the Rust core decodes
   every supported format
+- Lyrics page ⌘L: an Apple Music-style full-window lyric view with synced
+  scrolling, word highlighting, an intro three-dot indicator, translations and
+  transliterations. User-imported LRC/TTML wins first, then lyrics embedded in
+  the audio file, then synchronized lyrics from [LRCLIB](https://lrclib.net) by
+  title, artist and duration. Right-click a song to import or paste lyrics;
+  LRCX `[mm:ss.xx][ro:…]` / `[tr:…]` markers and Hammurabi `[漢字]{かんじ}`
+  ruby annotations are supported
 - Search, drag-to-reorder, hover play button and double-click to play
 - Elysia-style clean list: artwork on the left, title over artist, red now-playing state,
   white content area with soft row separators and a glass transport bar

@@ -83,6 +83,17 @@ struct ContentView: View {
                 onError: { model.presentError($0, context: "metadata") }
             )
         }
+        .sheet(isPresented: $model.isShowingLyrics) {
+            LyricsSheetHost(model: model)
+        }
+        .sheet(item: $model.lyricPasteTarget) { track in
+            LyricsPasteSheet(
+                onImport: { text in
+                    model.importPastedLyrics(text, for: track)
+                },
+                onCancel: { model.lyricPasteTarget = nil }
+            )
+        }
         .sheet(item: $model.renameTarget) { track in
             RenameSheet(
                 track: track,

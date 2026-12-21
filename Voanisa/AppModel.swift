@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 @MainActor
@@ -23,6 +24,10 @@ final class AppModel: ObservableObject {
 
     @Published var deleteTargets: [Track] = []
     @Published var metadataTarget: Track?
+    /// The now-playing lyrics page.
+    @Published var isShowingLyrics = false
+    /// The track receiving pasted lyrics from the row menu.
+    @Published var lyricPasteTarget: Track?
     /// The song whose title is being renamed from the row's context menu.
     @Published var renameTarget: Track?
     /// The song whose cover is being replaced from the row's context menu.
@@ -48,6 +53,7 @@ final class AppModel: ObservableObject {
     let player = PlaybackEngine()
     let imports = ImportController()
     let library = LibraryController()
+    let lyrics = LyricsController()
 
     init() {
         Diagnostics.markSession()
@@ -478,6 +484,84 @@ final class AppModel: ObservableObject {
         if outcome.skippedDuplicates > 0 {
             Diagnostics.log("导入完成：新增 \(outcome.tracks.count) 首，跳过重复 \(outcome.skippedDuplicates) 首")
         }
+    }
+
+    // MARK: - Lyrics
+
+    func presentLyrics() {
+        isShowingLyrics = true
+    }
+
+    func lyricsTrack(for track: Track) -> LyricsTrack {
+        LyricsTrack(
+            id: track.id.uuidString,
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            duration: track.duration,
+            fileURL: LibraryLocation.mediaURL(for: track.fileName)
+        )
+    }
+
+    func lyricsCacheKey(for track: Track) -> String {
+        "\(track.id.uuidString)|\(track.title)|\(track.artist)|\(Int(track.duration.rounded()))"
+    }
+
+    func requestImportLyrics(for track: Track) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = LyricsImportStore.allowedContentTypes
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.title = String(localized: "lyrics.import.title")
+        panel.prompt = String(localized: "lyrics.import.confirm")
+        NSApp.activate(ignoringOtherApps: true)
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                do {
+                    let lyricsTrack = self.lyricsTrack(for: track)
+                    let key = self.lyricsCacheKey(for: track)
+                    try await self.lyrics.importLyrics(
+                        from: url,
+                        for: lyricsTrack,
+                        key: key
+                    )
+                    Diagnostics.log("导入歌词《\(track.title)》")
+                } catch {
+                    self.presentError(error.localizedDescription, context: "lyrics")
+                }
+            }
+        }
+    }
+
+    func importPastedLyrics(_ text: String, for track: Track) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            lyricPasteTarget = nil
+            presentError(LyricsImportError.empty.localizedDescription, context: "lyrics")
+            return
+        }
+        let fileExtension = trimmed.hasPrefix("<") ? "ttml" : "lrc"
+        do {
+            try lyrics.importLyrics(
+                text: text,
+                fileExtension: fileExtension,
+                for: lyricsTrack(for: track),
+                key: lyricsCacheKey(for: track)
+            )
+            Diagnostics.log("粘贴歌词《\(track.title)》")
+        } catch {
+            presentError(error.localizedDescription, context: "lyrics")
+        }
+        lyricPasteTarget = nil
+    }
+
+    func removeImportedLyrics(for track: Track) {
+        LyricsImportStore.remove(for: track.id.uuidString)
+        lyrics.invalidate(key: lyricsCacheKey(for: track))
+        Diagnostics.log("移除用户导入歌词《\(track.title)》")
     }
 
     // MARK: - Errors

@@ -181,10 +181,11 @@ struct RustTags: Decodable {
     let albumArtist: String?
     let trackNumber: Int?
     let discNumber: Int?
+    let lyrics: String?
     let durationSeconds: Double
 
     enum CodingKeys: String, CodingKey {
-        case title, artist, album
+        case title, artist, album, lyrics
         case albumArtist = "album_artist"
         case trackNumber = "track_number"
         case discNumber = "disc_number"

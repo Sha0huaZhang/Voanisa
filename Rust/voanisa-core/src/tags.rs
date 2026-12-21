@@ -29,6 +29,7 @@ pub struct TrackTags {
     pub album_artist: Option<String>,
     pub track_number: Option<u32>,
     pub disc_number: Option<u32>,
+    pub lyrics: Option<String>,
     pub duration_seconds: f64,
 }
 
@@ -51,12 +52,16 @@ pub fn read_tags(path: &Path) -> TrackTags {
     // including the MP3 tags Symphonia 0.6 does not parse at all.
     let mut tags = lofty_tags(path).unwrap_or_default();
     if tags.is_empty() {
+        let embedded_lyrics = tags.lyrics.clone();
         tags = match crate::probe::quick_container(path).as_str() {
             "opus" => opus_tags(path),
             "ape" => ape_tags(path),
             "wavpack" => wavpack_tags(path),
             _ => symphonia_tags(path),
         };
+        if tags.lyrics.is_none() {
+            tags.lyrics = embedded_lyrics;
+        }
     }
     // `inspect` reads headers only, so a library scan never decodes a whole
     // WavPack or APE file just to learn its duration.
@@ -241,6 +246,10 @@ fn lofty_tags(path: &Path) -> Option<TrackTags> {
         disc_number: tag
             .disk()
             .or_else(|| raw_number_lofty(tag, ItemKey::DiscNumber)),
+        lyrics: clean_opt(
+            tag.get_string(&ItemKey::Lyrics)
+                .map(|value| value.to_string()),
+        ),
         duration_seconds: 0.0,
     };
 
@@ -271,7 +280,15 @@ fn ape_tags(path: &Path) -> TrackTags {
 
     let mut tags = TrackTags::default();
     if let Ok(Some(tag)) = decoder.read_tag() {
-        tags = tags_from_apev2(tag.get("Title"), tag.get("Artist"), tag.get("Album"), tag.get("Album Artist").or_else(|| tag.get("AlbumArtist")), tag.get("Track").or_else(|| tag.get("TrackNumber")), tag.get("Disc").or_else(|| tag.get("DiscNumber")));
+        tags = tags_from_apev2(
+            tag.get("Title"),
+            tag.get("Artist"),
+            tag.get("Album"),
+            tag.get("Album Artist").or_else(|| tag.get("AlbumArtist")),
+            tag.get("Track").or_else(|| tag.get("TrackNumber")),
+            tag.get("Disc").or_else(|| tag.get("DiscNumber")),
+            tag.get("Lyrics").or_else(|| tag.get("UNSYNCEDLYRICS")),
+        );
     }
 
     // APE files often carry ID3v2 instead, or as well.
@@ -308,6 +325,7 @@ fn wavpack_tags(path: &Path) -> TrackTags {
         get(&["ALBUM ARTIST", "ALBUMARTIST"]).as_deref(),
         get(&["TRACK", "TRACKNUMBER"]).as_deref(),
         get(&["DISC", "DISCNUMBER"]).as_deref(),
+        get(&["LYRICS", "UNSYNCEDLYRICS"]).as_deref(),
     )
 }
 
@@ -319,6 +337,7 @@ fn tags_from_apev2(
     album_artist: Option<&str>,
     track: Option<&str>,
     disc: Option<&str>,
+    lyrics: Option<&str>,
 ) -> TrackTags {
     TrackTags {
         title: clean(title),
@@ -327,6 +346,7 @@ fn tags_from_apev2(
         album_artist: clean(album_artist),
         track_number: track.and_then(parse_number),
         disc_number: disc.and_then(parse_number),
+        lyrics: clean(lyrics),
         duration_seconds: 0.0,
     }
 }
@@ -379,6 +399,7 @@ fn opus_tags(path: &Path) -> TrackTags {
             "ALBUMARTIST" | "ALBUM ARTIST" => tags.album_artist = Some(value.to_string()),
             "TRACKNUMBER" => tags.track_number = value.parse().ok(),
             "DISCNUMBER" => tags.disc_number = value.parse().ok(),
+            "LYRICS" | "UNSYNCEDLYRICS" => tags.lyrics = Some(value.to_string()),
             _ => {}
         }
     }
@@ -447,6 +468,10 @@ fn symphonia_tags(path: &Path) -> TrackTags {
     }
     if tags.disc_number.is_none() {
         tags.disc_number = raw_number(&revision.media.tags, "DISCNUMBER");
+    }
+    if tags.lyrics.is_none() {
+        tags.lyrics = raw_text(&revision.media.tags, "LYRICS")
+            .or_else(|| raw_text(&revision.media.tags, "UNSYNCEDLYRICS"));
     }
     tags
 }
@@ -608,6 +633,37 @@ mod tests {
         assert_eq!(tags.artist.as_deref(), Some("ID3 Artist"));
         assert_eq!(tags.album.as_deref(), Some("ID3 Album"));
         assert_eq!(tags.track_number, Some(7));
+    }
+
+    #[test]
+    fn reads_embedded_lyrics() {
+        let source = fixture("tagged.m4a");
+        if !source.exists() {
+            return;
+        }
+        let path = std::env::temp_dir().join(format!(
+            "voanisa-lyrics-{}.m4a",
+            std::process::id()
+        ));
+        std::fs::copy(&source, &path).unwrap();
+
+        let mut tagged = lofty::read_from_path(&path).unwrap();
+        let tag = tagged.primary_tag_mut().expect("fixture has a tag");
+        tag.insert_text(
+            ItemKey::Lyrics,
+            "[00:01.00]first line\n[00:02.00]second line".to_string(),
+        );
+        tagged
+            .save_to_path(&path, WriteOptions::default())
+            .unwrap();
+
+        let tags = read_tags(&path);
+        std::fs::remove_file(&path).ok();
+
+        assert_eq!(
+            tags.lyrics.as_deref(),
+            Some("[00:01.00]first line\n[00:02.00]second line")
+        );
     }
 
     #[test]
