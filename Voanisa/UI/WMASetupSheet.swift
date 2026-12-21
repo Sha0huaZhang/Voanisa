@@ -18,6 +18,11 @@ struct WMASetupSheet: View {
     @State private var suggested: URL?
     @State private var copiedCommand: String?
 
+    init(onClose: @escaping () -> Void) {
+        self.onClose = onClose
+        _step = State(initialValue: FFmpegLocation.isInstalled ? .done : .question)
+    }
+
     private enum Step: Equatable {
         case question
         case chooseTool(installed: Bool)
