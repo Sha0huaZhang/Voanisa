@@ -5,7 +5,7 @@ import Foundation
 /// LRCLIB is a public, keyless lyrics database. Only the track's title,
 /// artist, and duration are sent; no account information is involved.
 enum LRCLyricsProvider {
-    private static let userAgent = "Voanisa/1.2.5 (https://github.com/Sha0huaZhang/Voanisa)"
+    private static let userAgent = "Voanisa/1.3.0 (https://github.com/Sha0huaZhang/Voanisa)"
 
     static func lyrics(for track: LyricsTrack) async -> LyricsDocument? {
         let queries = searchQueries(for: track)
