@@ -38,6 +38,8 @@ struct LyricLine: Equatable, Sendable, Identifiable {
     let translation: String?
     /// Optional phonetic/romanized reading aligned to this line.
     let transliteration: String?
+    /// Per-segment ruby annotations parsed from `[漢字]{かんじ}`.
+    let ruby: [RubySegment]?
 
     var id: String { "\(time)-\(text.hashValue)" }
 
@@ -46,13 +48,15 @@ struct LyricLine: Equatable, Sendable, Identifiable {
         text: String,
         words: [LyricWord] = [],
         translation: String? = nil,
-        transliteration: String? = nil
+        transliteration: String? = nil,
+        ruby: [RubySegment]? = nil
     ) {
         self.time = time
         self.text = text
         self.words = words
         self.translation = translation
         self.transliteration = transliteration
+        self.ruby = ruby
     }
 
     var endTime: TimeInterval {
@@ -76,6 +80,7 @@ struct LyricsDocument: Equatable, Sendable {
     let isSynced: Bool
     let wordTiming: WordTimingQuality
     let artworkURL: URL?
+    let rubyPlacement: RubyPlacement
 
     init(
         lines: [LyricLine],
@@ -83,7 +88,8 @@ struct LyricsDocument: Equatable, Sendable {
         source: String,
         isSynced: Bool,
         wordTiming: WordTimingQuality,
-        artworkURL: URL? = nil
+        artworkURL: URL? = nil,
+        rubyPlacement: RubyPlacement = .above
     ) {
         self.lines = lines
         self.plainText = plainText
@@ -91,6 +97,7 @@ struct LyricsDocument: Equatable, Sendable {
         self.isSynced = isSynced
         self.wordTiming = wordTiming
         self.artworkURL = artworkURL
+        self.rubyPlacement = rubyPlacement
     }
 
     static let empty = LyricsDocument(

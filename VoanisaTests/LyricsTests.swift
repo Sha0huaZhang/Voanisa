@@ -2,7 +2,7 @@ import XCTest
 @testable import Voanisa
 
 final class LyricsTests: XCTestCase {
-    func testLRCReadsRubyAsTransliterationAndTranslation() {
+    func testLRCDefaultsToRubyAboveAndKeepsTranslation() throws {
         let lines = LRC.parse("""
         [00:01.00][漢字]{かんじ}
         [00:01.00][tr:meaning]
@@ -11,9 +11,25 @@ final class LyricsTests: XCTestCase {
 
         XCTAssertEqual(lines.count, 2)
         XCTAssertEqual(lines[0].text, "漢字")
-        XCTAssertEqual(lines[0].transliteration, "かんじ")
+        XCTAssertNil(lines[0].transliteration)
+        XCTAssertEqual(try XCTUnwrap(lines[0].ruby?.first?.ruby), "かんじ")
         XCTAssertEqual(lines[0].translation, "meaning")
         XCTAssertEqual(lines[1].text, "plain")
+    }
+
+    func testRubyPlacementDirectiveSelectsReadingLineAndIsStripped() throws {
+        let document = try XCTUnwrap(
+            LyricsImportStore.parse(
+                text: "[ruby:below]\n[00:01.00][漢字]{かんじ}",
+                fileExtension: "lrc"
+            )
+        )
+
+        XCTAssertEqual(document.rubyPlacement, .readingLine)
+        XCTAssertEqual(document.lines.count, 1)
+        XCTAssertEqual(document.lines[0].text, "漢字")
+        XCTAssertEqual(document.lines[0].transliteration, "かんじ")
+        XCTAssertNil(document.lines[0].ruby)
     }
 
     func testPlainLyricsWithoutTimestampsRemainUnsynced() throws {

@@ -66,7 +66,9 @@ GitHub's language bar so it reflects the two languages the project is written in
   the audio file, then synchronized lyrics from [LRCLIB](https://lrclib.net) by
   title, artist and duration. Right-click a song to import or paste lyrics;
   LRCX `[mm:ss.xx][ro:…]` / `[tr:…]` markers and Hammurabi `[漢字]{かんじ}`
-  ruby annotations are supported
+  ruby annotations are supported; readings are centered above the base text by
+  default, or below the line when the text starts with a standalone `[ruby:below]`
+  line (`[ruby:above]` switches back)
 - Search, drag-to-reorder, hover play button and double-click to play
 - Elysia-style clean list: artwork on the left, title over artist, red now-playing state,
   white content area with soft row separators and a glass transport bar
